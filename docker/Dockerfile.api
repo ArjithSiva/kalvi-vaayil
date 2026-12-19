@@ -27,6 +27,7 @@ RUN addgroup -S nodejs && adduser -S kalvi -G nodejs
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/packages/contracts/package.json ./packages/contracts/
 COPY --from=build /app/packages/contracts/dist ./packages/contracts/dist
+COPY --from=build /app/packages/contracts/node_modules ./packages/contracts/node_modules
 COPY --from=build /app/packages/i18n/package.json ./packages/i18n/
 COPY --from=build /app/packages/i18n/dist ./packages/i18n/dist
 COPY --from=build /app/packages/i18n/locales ./packages/i18n/locales
