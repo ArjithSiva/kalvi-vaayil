@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>கல்வி வாயில் v2 — வடிவமைப்புத் தேர்வு (Design Gate)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Noto+Serif+Tamil:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f3ea;
+      --ink: #1b1a17;
+      --muted: #5a564c;
+      --line: #d6ceb8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Noto Sans Tamil', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      padding: 40px 24px;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    h1 {
+      font-family: 'Noto Serif Tamil', serif;
+      font-size: clamp(1.75rem, 3vw, 2.5rem);
+      margin: 0 0 8px;
+      line-height: 1.3;
+    }
+    .lead { color: var(--muted); margin: 0 0 32px; max-width: 68ch; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+    }
+    .dir {
+      border: 1.5px solid var(--line);
+      background: #fffdf7;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 160ms ease, border-color 160ms ease;
+    }
+    .dir:hover { transform: translateY(-2px); border-color: var(--ink); }
+    .swatches { display: flex; gap: 6px; }
+    .sw { width: 28px; height: 28px; border: 1px solid rgba(0,0,0,0.12); }
+    .title { font-size: 1.25rem; font-weight: 700; margin: 0; }
+    .desc { font-size: 0.95rem; color: var(--muted); margin: 0; flex: 1; }
+    .cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #fff;
+      min-height: 44px;
+    }
+    .rec { font-size: 0.85rem; font-weight: 600; color: #2f5d3a; }
+    .rules {
+      margin-top: 36px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>கல்வி வாயில் v2 — வடிவமைப்புத் தேர்வு</h1>
+    <p class="lead">
+      ஒவ்வொரு மாதிரியிலும் 6 திரைகள் (உள்நுழைவு, முகப்பு, பட்டறை விவரம், AI வழிகாட்டி, சான்றிதழ், நுழைவுச்சீட்டு),
+      ஒளி/இருள் பயன்முறை, தமிழ்/ஆங்கிலம், மற்றும் 1280px / 390px திரை அளவுகள் உள்ளன.
+    </p>
+
+    <div class="grid">
+      <a class="dir" href="./olai.html">
+        <div class="swatches">
+          <span class="sw" style="background:#2F5D3A"></span>
+          <span class="sw" style="background:#D9C58B"></span>
+          <span class="sw" style="background:#F6F3EA"></span>
+          <span class="sw" style="background:#B8412B"></span>
+          <span class="sw" style="background:#1B1A17"></span>
+        </div>
+        <span class="rec">பரிந்துரைக்கப்பட்டது</span>
+        <h2 class="title">A. ஓலை (Olai)</h2>
+        <p class="desc">
+          பனை ஓலைச் சுவடி மரபு: பச்சை ஆதிக்கம், கயிறு போன்ற அமர்வுத் தொடர், எழுத்தாணிப் பிரிவுக் கோடுகள், சுருள் சான்றிதழ்.
+        </p>
+        <span class="cta" style="background:#2F5D3A">ஓலை மாதிரியைத் திற</span>
+      </a>
+
+      <a class="dir" href="./signal.html">
+        <div class="swatches">
+          <span class="sw" style="background:#F2B705"></span>
+          <span class="sw" style="background:#3A4A5A"></span>
+          <span class="sw" style="background:#D62828"></span>
+          <span class="sw" style="background:#FFFFFF"></span>
+          <span class="sw" style="background:#121314"></span>
+        </div>
+        <h2 class="title">B. சிக்னல் (Signal)</h2>
+        <p class="desc">
+          தமிழ்நாடு போக்குவரத்து மற்றும் அறிவிப்புப் பலகை பாணி: நேர அட்டவணை வரிசைகள், பயணச் சீட்டு போன்ற நுழைவுச்சீட்டு, கூர்மையான கட்டம்.
+        </p>
+        <span class="cta" style="background:#121314">சிக்னல் மாதிரியைத் திற</span>
+      </a>
+
+      <a class="dir" href="./athangudi.html">
+        <div class="swatches">
+          <span class="sw" style="background:#1F6F6B"></span>
+          <span class="sw" style="background:#A33B20"></span>
+          <span class="sw" style="background:#D69A2D"></span>
+          <span class="sw" style="background:#F4F1E8"></span>
+          <span class="sw" style="background:#2B2B2B"></span>
+        </div>
+        <h2 class="title">C. ஆத்தங்குடி (Athangudi)</h2>
+        <p class="desc">
+          செட்டிநாடு கைவண்ணக் கற்கள்: தட்டையான வண்ணப் புலங்கள், சான்றிதழ் மற்றும் வெற்று நிலைகளில் நுட்பமான வடிவியல் ஓரங்கள்.
+        </p>
+        <span class="cta" style="background:#1F6F6B">ஆத்தங்குடி மாதிரியைத் திற</span>
+      </a>
+    </div>
+
+    <div class="rules">
+      <strong>சரிபார்க்கப்பட்ட விதிகள்:</strong> ஊதா/இண்டிகோ/மெஜந்தா நிறங்கள் இல்லை · அலங்கார gradient/glassmorphism இல்லை · எமோஜி சின்னங்கள் இல்லை · தமிழ்-முதல் உரை.
+    </div>
+  </div>
+</body>
+</html>

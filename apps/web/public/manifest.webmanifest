@@ -1,0 +1,24 @@
+{
+  "name": "Kalvi Vaayil — கல்வி வாயில்",
+  "short_name": "Kalvi Vaayil",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F3EA",
+  "theme_color": "#2F5D3A",
+  "categories": ["education"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Discover Workshops", "url": "/discover" },
+    { "name": "My Certificates", "url": "/certificates" }
+  ]
+}

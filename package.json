@@ -1,0 +1,28 @@
+{
+  "name": "kalvi-vaayil-v2",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kalvi Vaayil v2 — bilingual (English/Tamil) workshop & learning platform",
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm -r --filter \"./packages/*\" build && pnpm -r --filter \"./apps/*\" build",
+    "build:web": "pnpm -r --filter \"./packages/*\" build && pnpm --filter @kalvi/web build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "i18n:check": "pnpm --filter @kalvi/i18n check",
+    "check": "pnpm i18n:check && pnpm lint && pnpm -r --filter \"./packages/*\" build && pnpm typecheck && pnpm format:check && pnpm test && pnpm build",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,json,css,md}\" \"packages/**/*.{ts,tsx,json,md}\"",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,json,css,md}\" \"packages/**/*.{ts,tsx,json,md}\""
+  },
+  "devDependencies": {
+    "eslint": "^9.24.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3"
+  }
+}

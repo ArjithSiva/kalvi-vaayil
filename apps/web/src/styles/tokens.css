@@ -1,0 +1,50 @@
+/* Approved Direction A: Olai (ஓலை) — synced with design/tokens.css */
+:root {
+  --kv-bg: #f6f3ea;
+  --kv-surface: #fffdf7;
+  --kv-surface-alt: #efe9d6;
+
+  --kv-ink: #1b1a17;
+  --kv-muted: #575247;
+  --kv-line: #d4c8a8;
+  --kv-cord: #8d7b52;
+
+  --kv-accent: #2f5d3a;
+  --kv-accent-ink: #ffffff;
+  --kv-accent-soft: #e3ede5;
+  --kv-leaf: #d9c58b;
+  --kv-mark: #b8412b;
+  --kv-mark-soft: #f5e1dd;
+
+  --kv-font-heading: 'Noto Serif Tamil', Georgia, serif;
+  --kv-font-body: 'Noto Sans Tamil', system-ui, -apple-system, sans-serif;
+
+  --kv-radius-sm: 2px;
+  --kv-radius-md: 4px;
+  --kv-radius-lg: 8px;
+
+  --kv-duration-fast: 120ms;
+  --kv-duration-base: 240ms;
+  --kv-duration-slow: 320ms;
+  --kv-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --kv-touch: 44px;
+}
+
+[data-theme='dark'] {
+  --kv-bg: #1b1a17;
+  --kv-surface: #23211c;
+  --kv-surface-alt: #2c2923;
+
+  --kv-ink: #f2ede0;
+  --kv-muted: #b6ae9c;
+  --kv-line: #3e392e;
+  --kv-cord: #7a6b4a;
+
+  --kv-accent: #4e8f5d;
+  --kv-accent-ink: #101511;
+  --kv-accent-soft: #233427;
+  --kv-leaf: #8c7b50;
+  --kv-mark: #d8624d;
+  --kv-mark-soft: #3d241f;
+}

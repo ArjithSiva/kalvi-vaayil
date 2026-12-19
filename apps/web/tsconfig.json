@@ -1,0 +1,4 @@
+{
+  "extends": "@kalvi/config/tsconfig/react",
+  "include": ["src", "tests", "vite.config.ts"]
+}

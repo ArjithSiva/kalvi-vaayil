@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="ta" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>சிக்னல் (Signal) — கல்வி வாயில் v2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F4F5F7;
+      --surface: #FFFFFF;
+      --surface-alt: #EAECEF;
+      --ink: #121314;
+      --muted: #3A4A5A;
+      --line: #C5CDD6;
+      --yellow: #F2B705;
+      --yellow-ink: #121314;
+      --red: #D62828;
+      --rail: #3A4A5A;
+    }
+    [data-theme="dark"] {
+      --bg: #121314;
+      --surface: #1A1C1F;
+      --surface-alt: #23272C;
+      --ink: #F5F6F8;
+      --muted: #A9B5C2;
+      --line: #333A42;
+      --yellow: #F2B705;
+      --yellow-ink: #121314;
+      --red: #E84848;
+      --rail: #5B7085;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Noto Sans Tamil', system-ui, sans-serif;
+      background: #DCE1E7;
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    [data-theme="dark"] body { background: #0A0B0C; }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #121314;
+      color: #FFFFFF;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid #F2B705;
+      font-size: 13px;
+    }
+    .toolbar-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tb-btn {
+      background: #23272C;
+      color: #FFFFFF;
+      border: 1px solid #3A4A5A;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      min-height: 34px;
+    }
+    .tb-btn[aria-pressed="true"] { background: #F2B705; color: #121314; border-color: #F2B705; font-weight: 700; }
+    .tb-link { color: #F2B705; text-decoration: none; padding: 4px 8px; }
+
+    .stage { padding: 20px 12px 48px; display: flex; justify-content: center; }
+    .frame {
+      width: 100%;
+      max-width: 1280px;
+      background: var(--bg);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      min-height: 780px;
+      display: flex;
+      flex-direction: column;
+      transition: max-width 200ms ease;
+    }
+    .frame.mobile { max-width: 390px; border-width: 6px; border-radius: 16px; overflow: hidden; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: #121314;
+      color: #FFFFFF;
+      border-bottom: 4px solid var(--yellow);
+      min-height: 58px;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Anek Tamil', sans-serif;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: var(--yellow);
+    }
+    .nav-links { display: flex; gap: 4px; }
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: #CBD3DC;
+      padding: 10px 12px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.92rem;
+      min-height: 44px;
+    }
+    .nav-btn[aria-current="page"] { background: var(--yellow); color: #121314; font-weight: 700; }
+    .frame.mobile .nav-links { display: none; }
+
+    .main { padding: 24px; flex: 1; }
+    .frame.mobile .main { padding: 16px; }
+
+    .bottom-nav {
+      display: none;
+      background: #121314;
+      color: #FFFFFF;
+      border-top: 3px solid var(--yellow);
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .frame.mobile .bottom-nav { display: grid; }
+    .bnav-btn {
+      background: none;
+      border: none;
+      color: #A9B5C2;
+      padding: 8px 4px;
+      font-family: inherit;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-height: 52px;
+      cursor: pointer;
+    }
+    .bnav-btn[aria-current="page"] { color: var(--yellow); font-weight: 700; }
+
+    h1, h2, h3 { font-family: 'Anek Tamil', sans-serif; font-weight: 700; line-height: 1.28; margin: 0 0 10px; }
+    p { margin: 0 0 12px; }
+    .muted { color: var(--muted); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 18px;
+      border: 2px solid var(--ink);
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .btn-primary { background: var(--yellow); color: var(--yellow-ink); border-color: #121314; }
+    .btn-red { background: var(--red); color: #FFFFFF; border-color: var(--red); }
+
+    .input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 2px solid var(--rail);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    .label { display: block; font-weight: 700; margin-bottom: 6px; font-size: 0.92rem; }
+
+    /* Signal Platform Board */
+    .board {
+      border: 2px solid var(--ink);
+      background: var(--surface);
+    }
+    .board-head {
+      background: var(--rail);
+      color: #FFFFFF;
+      padding: 10px 14px;
+      font-family: 'Anek Tamil', sans-serif;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+    }
+    .board-row {
+      display: grid;
+      grid-template-columns: 110px 1fr auto;
+      gap: 12px;
+      padding: 12px 14px;
+      border-top: 1px solid var(--line);
+      align-items: center;
+    }
+    .frame.mobile .board-row { grid-template-columns: 84px 1fr; }
+    .time-box {
+      background: var(--surface-alt);
+      border-left: 4px solid var(--yellow);
+      padding: 6px 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .time-box.live { border-left-color: var(--red); }
+
+    .split { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; align-items: start; }
+    .frame.mobile .split { grid-template-columns: 1fr; }
+
+    .signal-tag {
+      display: inline-block;
+      padding: 4px 10px;
+      background: var(--yellow);
+      color: #121314;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+    .signal-tag.red { background: var(--red); color: #FFFFFF; }
+
+    /* Boarding pass ticket */
+    .ticket {
+      max-width: 440px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+    }
+    .ticket-top { background: var(--yellow); color: #121314; padding: 16px 20px; border-bottom: 2px dashed #121314; }
+    .ticket-body { padding: 20px; }
+
+    /* Rail-permit certificate */
+    .permit {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 3px solid var(--ink);
+      border-top: 10px solid var(--yellow);
+      padding: 28px;
+    }
+
+    .chat-box { border: 2px solid var(--ink); background: var(--surface); padding: 16px; display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+    .msg { padding: 12px 14px; border: 1px solid var(--line); max-width: 85%; }
+    .msg.user { align-self: flex-end; background: var(--yellow); color: #121314; border-color: #121314; font-weight: 600; }
+    .msg.ai { align-self: flex-start; background: var(--surface-alt); border-left: 4px solid var(--rail); }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <a class="tb-link" href="./index.html">← அனைத்து வடிவமைப்புகள்</a>
+      <strong>திசை B: சிக்னல் (Signal)</strong>
+    </div>
+    <div class="toolbar-group">
+      <button class="tb-btn" data-screen="login" aria-pressed="false">1. உள்நுழைவு</button>
+      <button class="tb-btn" data-screen="dashboard" aria-pressed="true">2. முகப்பு</button>
+      <button class="tb-btn" data-screen="workshop" aria-pressed="false">3. பட்டறை</button>
+      <button class="tb-btn" data-screen="tutor" aria-pressed="false">4. AI வழிகாட்டி</button>
+      <button class="tb-btn" data-screen="certificate" aria-pressed="false">5. சான்றிதழ்</button>
+      <button class="tb-btn" data-screen="gatepass" aria-pressed="false">6. நுழைவுச்சீட்டு</button>
+    </div>
+    <div class="toolbar-group">
+      <button class="tb-btn" id="toggle-lang">English</button>
+      <button class="tb-btn" id="toggle-theme">இருள் (Dark)</button>
+      <button class="tb-btn" id="toggle-vp">390px மொபைல்</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="frame" id="frame">
+      <header class="topbar">
+        <div class="brand">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18"/><path d="M9 3v18M3 9h18"/></svg>
+          <span data-i18n="brand">கல்வி வாயில்</span>
+        </div>
+        <nav class="nav-links" aria-label="முதன்மை வழிசெலுத்தல்">
+          <button class="nav-btn" data-screen="dashboard" aria-current="page" data-i18n="navDash">முகப்பு</button>
+          <button class="nav-btn" data-screen="workshop" data-i18n="navWorkshop">பட்டறைகள்</button>
+          <button class="nav-btn" data-screen="tutor" data-i18n="navTutor">AI வழிகாட்டி</button>
+          <button class="nav-btn" data-screen="certificate" data-i18n="navCert">சான்றிதழ்கள்</button>
+          <button class="nav-btn" data-screen="gatepass" data-i18n="navPass">நுழைவுச்சீட்டு</button>
+          <button class="nav-btn" data-screen="login" data-i18n="navLogin">உள்நுழைவு</button>
+        </nav>
+      </header>
+
+      <main class="main">
+        <!-- 1. Login -->
+        <section class="screen" id="screen-login">
+          <div style="max-width:440px;margin:20px auto;background:var(--surface);border:2px solid var(--ink);border-top:8px solid var(--yellow);padding:24px;">
+            <h1 data-i18n="loginTitle">பயணிகள் உள்நுழைவு</h1>
+            <p class="muted" data-i18n="loginSub">உங்கள் பட்டறை அட்டவணையைப் பார்க்க உள்நுழையவும்.</p>
+            <div style="display:flex;gap:8px;margin:16px 0;">
+              <button class="btn btn-primary" style="flex:1" data-i18n="roleStudent">பங்கேற்பாளர்</button>
+              <button class="btn" style="flex:1" data-i18n="roleOrg">ஒருங்கிணைப்பாளர்</button>
+            </div>
+            <div style="margin-bottom:14px;">
+              <label class="label" data-i18n="emailLabel">மின்னஞ்சல்</label>
+              <input class="input" type="email" value="arjun@college.edu" />
+            </div>
+            <div style="margin-bottom:18px;">
+              <label class="label" data-i18n="passLabel">கடவுச்சொல்</label>
+              <input class="input" type="password" value="••••••••" />
+            </div>
+            <button class="btn btn-primary" style="width:100%;margin-bottom:10px;" data-screen="dashboard" data-i18n="signIn">உள்நுழையவும்</button>
+            <button class="btn" style="width:100%" data-i18n="googleSignIn">Google கணக்கில் தொடரவும்</button>
+          </div>
+        </section>
+
+        <!-- 2. Dashboard -->
+        <section class="screen active" id="screen-dashboard">
+          <div class="split">
+            <div>
+              <div class="board" style="margin-bottom:20px;border-left:8px solid var(--red);">
+                <div style="padding:20px;">
+                  <span class="signal-tag red" data-i18n="nextTag">நேரலை இப்போது</span>
+                  <h1 style="margin-top:10px;" data-i18n="heroTitle">நவீன வலைப் பாதுகாப்பு மற்றும் API வடிவமைப்பு</h1>
+                  <p class="muted" data-i18n="heroMeta">இன்று மாலை 6:00 மணி — ஒருங்கிணைப்பாளர் முனைவர் கதிர்வேல்</p>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+                    <button class="btn btn-primary" data-screen="workshop" data-i18n="joinNow">அமர்வில் சேரவும்</button>
+                    <button class="btn" data-screen="gatepass" data-i18n="openPass">நுழைவுச்சீட்டு</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="board">
+                <div class="board-head">
+                  <span data-i18n="scheduleHeading">அமர்வு நேர அட்டவணை</span>
+                  <span data-i18n="platformLabel">நடைமேடை 2</span>
+                </div>
+                <div class="board-row">
+                  <div class="time-box live">18:00</div>
+                  <div>
+                    <strong data-i18n="s1Title">அமர்வு 2: அங்கீகாரம் மற்றும் JWT சுழற்சி</strong>
+                    <div class="muted" data-i18n="s1Meta">இணைய வழியில் — நேரலை</div>
+                  </div>
+                  <span class="signal-tag red" data-i18n="liveWord">நேரலை</span>
+                </div>
+                <div class="board-row">
+                  <div class="time-box">சனி 10:00</div>
+                  <div>
+                    <strong data-i18n="s2Title">அமர்வு 3: நேரடி ஆய்வகம் (சென்னை வளாகம்)</strong>
+                    <div class="muted" data-i18n="s2Meta">அரங்கம் B2</div>
+                  </div>
+                  <span class="signal-tag" data-i18n="confirmedWord">உறுதி</span>
+                </div>
+                <div class="board-row">
+                  <div class="time-box">ஞாயிறு 17:00</div>
+                  <div>
+                    <strong data-i18n="s3Title">இறுதித் தேர்வு மற்றும் சான்றிதழ் மதிப்பீடு</strong>
+                    <div class="muted" data-i18n="s3Meta">குறைந்தபட்சம் 80% வருகை</div>
+                  </div>
+                  <span>—</span>
+                </div>
+              </div>
+            </div>
+
+            <aside class="board" style="padding:18px;">
+              <h2 data-i18n="progressHeading">வருகை நிலை</h2>
+              <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);">
+                <span data-i18n="w1Name">வலைப் பாதுகாப்பு</span><strong>90%</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:16px;">
+                <span data-i18n="w2Name">தமிழ் NLP அறிமுகம்</span><strong>100%</strong>
+              </div>
+              <h3 data-i18n="tutorPromoTitle">உடனடி உதவி</h3>
+              <p class="muted" data-i18n="tutorPromoDesc">தமிழ் மற்றும் ஆங்கிலத்தில் கல்வி வழிகாட்டியிடம் கேளுங்கள்.</p>
+              <button class="btn btn-primary" style="width:100%" data-screen="tutor" data-i18n="askTutor">AI வழிகாட்டியைத் திற</button>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 3. Workshop Detail -->
+        <section class="screen" id="screen-workshop">
+          <div class="split">
+            <div class="board" style="padding:20px;">
+              <span class="signal-tag" data-i18n="regConfirmed">இருக்கை உறுதிசெய்யப்பட்டது</span>
+              <h1 style="margin-top:10px;" data-i18n="heroTitle">நவீன வலைப் பாதுகாப்பு மற்றும் API வடிவமைப்பு</h1>
+              <p class="muted" data-i18n="wsDesc">பயிற்சிப் பொருட்களிலிருந்து மட்டும் பதிலளிக்கும் AI உதவியாளர் மற்றும் வருகை உறுதிப்படுத்தல்.</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+                <button class="btn btn-primary" data-i18n="confirmPresence">வருகை உறுதிப்படுத்து</button>
+                <button class="btn btn-red" data-i18n="cancelReg">பதிவை ரத்து செய்</button>
+              </div>
+              <h2 data-i18n="resourcesHeading">பயிற்சி ஆவணங்கள்</h2>
+              <div style="border-top:1px solid var(--line);padding:10px 0;" data-i18n="res1">பாடக் குறிப்புகள் — OWASP API Top 10 (PDF)</div>
+              <div style="border-top:1px solid var(--line);padding:10px 0;" data-i18n="res2">பயிற்சிப் பணி — JWT சுழற்சி செய்முறை</div>
+            </div>
+            <aside class="board" style="padding:20px;border-top:6px solid var(--yellow);">
+              <h2 data-i18n="wsChatTitle">பட்டறை உதவியாளர்</h2>
+              <p class="muted" data-i18n="wsChatSub">பாடப் பொருட்களுக்குள் மட்டுமே பதிலளிக்கும்.</p>
+              <div class="msg ai" style="max-width:100%;margin-bottom:12px;" data-i18n="wsChatSample">கேள்வி: Refresh token reuse detection என்றால் என்ன?</div>
+              <button class="btn btn-primary" style="width:100%" data-screen="tutor" data-i18n="openChat">அரட்டைக்குச் செல்</button>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 4. AI Tutor -->
+        <section class="screen" id="screen-tutor">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+            <h1 style="margin:0;" data-i18n="tutorTitle">கல்வி AI வழிகாட்டி</h1>
+            <select class="input" style="max-width:280px;" aria-label="Model">
+              <option>Auto (Groq → Gemini)</option>
+              <option>Groq — Llama 3.3 70B</option>
+              <option>Gemini — 2.5 Flash (New)</option>
+            </select>
+          </div>
+          <div class="chat-box">
+            <div class="msg user" data-i18n="tutorQ">இணையப் பாதுகாப்பில் CSRF தாக்குதலை எளிய தமிழில் விளக்கவும்.</div>
+            <div class="msg ai">
+              <p data-i18n="tutorA">நீங்கள் உள்நுழைந்திருக்கும் தளத்திற்கு, உங்கள் உலாவியின் cookie வழியாக வேறொரு தளம் அனுமதியின்றி கோரிக்கை அனுப்புவதே CSRF ஆகும்.</p>
+              <small class="muted" data-i18n="tutorMeta">Groq · காப்பு தயார் நிலையில்</small>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input class="input" style="flex:1" placeholder="கேள்வியைத் தட்டச்சு செய்க..." />
+              <button class="btn btn-primary" data-i18n="send">அனுப்பு</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Certificate -->
+        <section class="screen" id="screen-certificate">
+          <div class="permit">
+            <span class="signal-tag" data-i18n="certValid">செல்லுபடியான சான்றிதழ்</span>
+            <h1 style="margin-top:12px;" data-i18n="certHeading">நிறைவுச் சான்றிதழ்</h1>
+            <p class="muted" data-i18n="certOrg">கல்வி வாயில் — தமிழ்நாடு</p>
+            <p style="font-size:1.05rem;" data-i18n="certBody"><strong>அருண்மொழிச் செல்வன்</strong> அவர்கள் <strong>நவீன வலைப் பாதுகாப்பு மற்றும் API வடிவமைப்பு</strong> பட்டறையை (12 மணி நேரம், 92% வருகை) நிறைவு செய்துள்ளார்.</p>
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;margin-top:20px;border-top:2px solid var(--line);padding-top:16px;">
+              <div>
+                <div style="font-weight:700;" data-i18n="certId">எண்: KV-2026-000123</div>
+                <div class="muted" data-i18n="certDate">18 டிசம்பர் 2026</div>
+              </div>
+              <svg width="72" height="72" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="2" width="12" height="12"/><rect x="22" y="2" width="12" height="12"/><rect x="2" y="22" width="12" height="12"/><path d="M22 22h4v4h-4zm8 0h4v8h-4zm-8 8h8v4h-8z"/>
+              </svg>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:18px;">
+              <button class="btn btn-primary" data-i18n="downloadPdf">PDF பதிவிறக்கு</button>
+              <button class="btn" data-i18n="shareLinkedIn">LinkedIn-இல் சேர்</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Gate Pass (Boarding Pass) -->
+        <section class="screen" id="screen-gatepass">
+          <div class="ticket">
+            <div class="ticket-top">
+              <strong data-i18n="passTitle">வளாக நுழைவுச்சீட்டு — நடைமேடை B2</strong>
+              <div style="font-size:0.9rem;" data-i18n="offlineReady">இணையமின்றி இயங்கும்</div>
+            </div>
+            <div class="ticket-body">
+              <h2 data-i18n="heroTitle">நவீன வலைப் பாதுகாப்பு மற்றும் API வடிவமைப்பு</h2>
+              <div style="background:#fff;padding:18px;text-align:center;border:2px solid #121314;margin:14px 0;">
+                <svg width="140" height="140" viewBox="0 0 36 36" fill="none" stroke="#121314" stroke-width="2">
+                  <rect x="2" y="2" width="12" height="12"/><rect x="22" y="2" width="12" height="12"/><rect x="2" y="22" width="12" height="12"/><path d="M18 6v12m-6 0h12m-2 6h4v4h-4zm8-4h4v12h-4zm-12 8h8v4h-8z"/>
+                </svg>
+              </div>
+              <div class="muted" data-i18n="passVenue">அரங்கம் B2, சென்னை · சனி 10:00 AM</div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <nav class="bottom-nav" aria-label="மொபைல் வழிசெலுத்தல்">
+        <button class="bnav-btn" data-screen="dashboard" aria-current="page">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span data-i18n="navDash">முகப்பு</span>
+        </button>
+        <button class="bnav-btn" data-screen="workshop">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span data-i18n="navWorkshop">பட்டறை</span>
+        </button>
+        <button class="bnav-btn" data-screen="tutor">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>AI</span>
+        </button>
+        <button class="bnav-btn" data-screen="gatepass">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h7v7h-7z"/></svg>
+          <span data-i18n="navPass">சீட்டு</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <script>
+    const copy = {
+      ta: {
+        brand: 'கல்வி வாயில்', navDash: 'முகப்பு', navWorkshop: 'பட்டறைகள்', navTutor: 'AI வழிகாட்டி',
+        navCert: 'சான்றிதழ்கள்', navPass: 'நுழைவுச்சீட்டு', navLogin: 'உள்நுழைவு',
+        loginTitle: 'பயணிகள் உள்நுழைவு', loginSub: 'உங்கள் பட்டறை அட்டவணையைப் பார்க்க உள்நுழையவும்.',
+        roleStudent: 'பங்கேற்பாளர்', roleOrg: 'ஒருங்கிணைப்பாளர்', emailLabel: 'மின்னஞ்சல்', passLabel: 'கடவுச்சொல்',
+        signIn: 'உள்நுழையவும்', googleSignIn: 'Google கணக்கில் தொடரவும்',
+        nextTag: 'நேரலை இப்போது', heroTitle: 'நவீன வலைப் பாதுகாப்பு மற்றும் API வடிவமைப்பு',
+        heroMeta: 'இன்று மாலை 6:00 மணி — ஒருங்கிணைப்பாளர் முனைவர் கதிர்வேல்',
+        joinNow: 'அமர்வில் சேரவும்', openPass: 'நுழைவுச்சீட்டு',
+        scheduleHeading: 'அமர்வு நேர அட்டவணை', platformLabel: 'நடைமேடை 2', liveWord: 'நேரலை', confirmedWord: 'உறுதி',
+        s1Title: 'அமர்வு 2: அங்கீகாரம் மற்றும் JWT சுழற்சி', s1Meta: 'இன்று 6:00 PM — இணைய வழியில்',
+        s2Title: 'அமர்வு 3: நேரடி ஆய்வகம் (சென்னை வளாகம்)', s2Meta: 'அரங்கம் B2',
+        s3Title: 'இறுதித் தேர்வு மற்றும் சான்றிதழ் மதிப்பீடு', s3Meta: 'குறைந்தபட்சம் 80% வருகை',
+        progressHeading: 'வருகை நிலை', w1Name: 'வலைப் பாதுகாப்பு', w2Name: 'தமிழ் NLP அறிமுகம்',
+        tutorPromoTitle: 'உடனடி உதவி', tutorPromoDesc: 'தமிழ் மற்றும் ஆங்கிலத்தில் கல்வி வழிகாட்டியிடம் கேளுங்கள்.',
+        askTutor: 'AI வழிகாட்டியைத் திற', regConfirmed: 'இருக்கை உறுதிசெய்யப்பட்டது',
+        wsDesc: 'பயிற்சிப் பொருட்களிலிருந்து மட்டும் பதிலளிக்கும் AI உதவியாளர் மற்றும் வருகை உறுதிப்படுத்தல்.',
+        confirmPresence: 'வருகை உறுதிப்படுத்து', cancelReg: 'பதிவை ரத்து செய்',
+        resourcesHeading: 'பயிற்சி ஆவணங்கள்', res1: 'பாடக் குறிப்புகள் — OWASP API Top 10 (PDF)', res2: 'பயிற்சிப் பணி — JWT சுழற்சி செய்முறை',
+        wsChatTitle: 'பட்டறை உதவியாளர்', wsChatSub: 'பாடப் பொருட்களுக்குள் மட்டுமே பதிலளிக்கும்.',
+        wsChatSample: 'கேள்வி: Refresh token reuse detection என்றால் என்ன?', openChat: 'அரட்டைக்குச் செல்',
+        tutorTitle: 'கல்வி AI வழிகாட்டி', tutorQ: 'இணையப் பாதுகாப்பில் CSRF தாக்குதலை எளிய தமிழில் விளக்கவும்.',
+        tutorA: 'நீங்கள் உள்நுழைந்திருக்கும் தளத்திற்கு, உங்கள் உலாவியின் cookie வழியாக வேறொரு தளம் அனுமதியின்றி கோரிக்கை அனுப்புவதே CSRF ஆகும்.',
+        tutorMeta: 'Groq · காப்பு தயார் நிலையில்', send: 'அனுப்பு',
+        certValid: 'செல்லுபடியான சான்றிதழ்', certHeading: 'நிறைவுச் சான்றிதழ்', certOrg: 'கல்வி வாயில் — தமிழ்நாடு',
+        certBody: 'அருண்மொழிச் செல்வன் அவர்கள் நவீன வலைப் பாதுகாப்பு மற்றும் API வடிவமைப்பு பட்டறையை (12 மணி நேரம், 92% வருகை) நிறைவு செய்துள்ளார்.',
+        certId: 'எண்: KV-2026-000123', certDate: '18 டிசம்பர் 2026',
+        downloadPdf: 'PDF பதிவிறக்கு', shareLinkedIn: 'LinkedIn-இல் சேர்',
+        offlineReady: 'இணையமின்றி இயங்கும்', passTitle: 'வளாக நுழைவுச்சீட்டு — நடைமேடை B2', passVenue: 'அரங்கம் B2, சென்னை · சனி 10:00 AM'
+      },
+      en: {
+        brand: 'Kalvi Vaayil', navDash: 'Dashboard', navWorkshop: 'Workshops', navTutor: 'AI Tutor',
+        navCert: 'Certificates', navPass: 'Gate Pass', navLogin: 'Login',
+        loginTitle: 'Sign in', loginSub: 'Access your workshop departures and passes.',
+        roleStudent: 'Participant', roleOrg: 'Organizer', emailLabel: 'Email', passLabel: 'Password',
+        signIn: 'Sign in', googleSignIn: 'Continue with Google',
+        nextTag: 'Live now', heroTitle: 'Modern Web Security and API Design',
+        heroMeta: 'Today 6:00 PM — Dr. Kathirvel',
+        joinNow: 'Join session', openPass: 'Gate pass',
+        scheduleHeading: 'Session departure board', platformLabel: 'Platform 2', liveWord: 'Live', confirmedWord: 'Confirmed',
+        s1Title: 'Session 2: Auth and JWT Rotation', s1Meta: 'Online — Live',
+        s2Title: 'Session 3: Hands-on Lab (Chennai Campus)', s2Meta: 'Hall B2',
+        s3Title: 'Final Quiz and Certificate Check', s3Meta: 'Minimum 80% attendance',
+        progressHeading: 'Attendance status', w1Name: 'Web Security', w2Name: 'Tamil NLP Intro',
+        tutorPromoTitle: 'Quick help', tutorPromoDesc: 'Ask the education AI Tutor in Tamil or English.',
+        askTutor: 'Open AI Tutor', regConfirmed: 'Seat confirmed',
+        wsDesc: 'Material-grounded AI assistant and live presence verification.',
+        confirmPresence: 'Confirm presence', cancelReg: 'Cancel registration',
+        resourcesHeading: 'Documents', res1: 'Slides — OWASP API Top 10 (PDF)', res2: 'Assignment — JWT rotation lab',
+        wsChatTitle: 'Workshop Assistant', wsChatSub: 'Answers strictly from workshop material.',
+        wsChatSample: 'Question: What is refresh token reuse detection?', openChat: 'Open chat',
+        tutorTitle: 'Education AI Tutor', tutorQ: 'Explain CSRF attacks in simple terms.',
+        tutorA: 'A malicious page tricks your browser into sending an unintended request using your active session cookies.',
+        tutorMeta: 'Groq · Fallback ready', send: 'Send',
+        certValid: 'Valid certificate', certHeading: 'Certificate of Completion', certOrg: 'Kalvi Vaayil — Tamil Nadu',
+        certBody: 'Arunmozhi Selvan has completed Modern Web Security and API Design (12 hours, 92% attendance).',
+        certId: 'ID: KV-2026-000123', certDate: '18 December 2026',
+        downloadPdf: 'Download PDF', shareLinkedIn: 'Add to LinkedIn',
+        offlineReady: 'Works offline', passTitle: 'Campus Gate Pass — Platform B2', passVenue: 'Hall B2, Chennai · Sat 10:00 AM'
+      }
+    };
+    let lang = 'ta';
+    function setScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + id).classList.add('active');
+      document.querySelectorAll('[data-screen]').forEach(b => {
+        if (b.classList.contains('tb-btn')) b.setAttribute('aria-pressed', b.dataset.screen === id);
+        if (b.classList.contains('nav-btn') || b.classList.contains('bnav-btn')) {
+          if (b.dataset.screen === id) b.setAttribute('aria-current', 'page');
+          else b.removeAttribute('aria-current');
+        }
+      });
+    }
+    document.querySelectorAll('[data-screen]').forEach(b => b.addEventListener('click', () => setScreen(b.dataset.screen)));
+    document.getElementById('toggle-lang').addEventListener('click', (e) => {
+      lang = lang === 'ta' ? 'en' : 'ta';
+      document.documentElement.lang = lang;
+      e.target.textContent = lang === 'ta' ? 'English' : 'தமிழ்';
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.dataset.i18n;
+        if (copy[lang][k]) el.textContent = copy[lang][k];
+      });
+    });
+    document.getElementById('toggle-theme').addEventListener('click', (e) => {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+      e.target.textContent = dark ? 'இருள் (Dark)' : 'ஒளி (Light)';
+    });
+    document.getElementById('toggle-vp').addEventListener('click', (e) => {
+      const f = document.getElementById('frame');
+      f.classList.toggle('mobile');
+      e.target.textContent = f.classList.contains('mobile') ? '1280px டெஸ்க்டாப்' : '390px மொபைல்';
+    });
+  </script>
+</body>
+</html>
