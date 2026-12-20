@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatedContent } from '../components/AnimatedContent.js';
 import { Skeleton } from '../components/Skeleton.js';
+import { TranslateToggle } from '../components/TranslateToggle.js';
 import { ApiError, apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/authContext.js';
 import { formatDateTime, safeHttpUrl } from '../lib/format.js';
@@ -60,6 +61,7 @@ export function WorkshopDetailPage() {
   const [attendAs, setAttendAs] = useState<AttendMode>('online');
   const [question, setQuestion] = useState('');
   const [chatReply, setChatReply] = useState<string | null>(null);
+  const [translatedDesc, setTranslatedDesc] = useState<string | null>(null);
 
   const detail = useQuery({
     queryKey: ['workshop', id, user?.id ?? 'guest'],
@@ -168,7 +170,12 @@ export function WorkshopDetailPage() {
             )}
           </div>
           <h1 style={{ marginTop: '0.5rem' }}>{workshop.title}</h1>
-          <p className="kv-muted">{workshop.description}</p>
+          <p className="kv-muted">{translatedDesc ?? workshop.description}</p>
+          {workshop.description && (
+            <div style={{ marginBottom: '0.5rem' }}>
+              <TranslateToggle text={workshop.description} onTranslated={setTranslatedDesc} />
+            </div>
+          )}
           {isOpen && (
             <p className="kv-muted">
               {full ? t('workshop.full') : t('workshop.seatsLeft', { count: seatsLeft })}

@@ -18,12 +18,15 @@ import type { AuthService } from './modules/auth/service.js';
 import { createCertificatesRouter } from './modules/certificates/routes.js';
 import { createCommunityRouter } from './modules/community/routes.js';
 import { createEngagementRouter } from './modules/engagement/routes.js';
+import { DisabledBhashiniAdapter } from './adapters/bhashiniAdapter.js';
 import { createGatePassRouter } from './modules/gatepass/routes.js';
+import { createLanguageRouter } from './modules/language/routes.js';
 import { createRecommendationsRouter } from './modules/recommendations/routes.js';
 import { createResourcesRouter } from './modules/resources/routes.js';
 import { createRegistrationsRouter } from './modules/registrations/routes.js';
 import { createUsersRouter } from './modules/users/routes.js';
 import { createWorkshopsRouter } from './modules/workshops/routes.js';
+import type { BhashiniPort } from './ports/bhashini.js';
 import type { KeyValuePort } from './ports/keyValue.js';
 import type { LlmProviderPort } from './ports/llm.js';
 import type { StoragePort } from './ports/storage.js';
@@ -37,6 +40,7 @@ export interface AppDependencies {
   keyValue?: KeyValuePort;
   storage?: StoragePort;
   llmProviders?: LlmProviderPort[];
+  bhashini?: BhashiniPort;
 }
 
 export function createApp(deps: AppDependencies): Express {
@@ -64,6 +68,8 @@ export function createApp(deps: AppDependencies): Express {
   );
 
   app.use(compression());
+  // Scoped 1 MB JSON parser for base64 WAV speech-to-text payloads; all other routes stay at 100 kb.
+  app.use('/api/v1/language/asr', express.json({ limit: '1mb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(sanitizeBody);
 
@@ -128,6 +134,14 @@ export function createApp(deps: AppDependencies): Express {
     v1.use('/gatepass', createGatePassRouter(deps.authService, config));
     v1.use('/recommendations', createRecommendationsRouter(deps.authService));
     v1.use('/ai', createAiRouter(deps.authService, deps.keyValue, deps.llmProviders ?? []));
+    v1.use(
+      '/language',
+      createLanguageRouter(
+        deps.authService,
+        deps.keyValue,
+        deps.bhashini ?? new DisabledBhashiniAdapter(),
+      ),
+    );
     if (deps.storage) {
       v1.use('/learning', createResourcesRouter(deps.authService, deps.storage));
     }

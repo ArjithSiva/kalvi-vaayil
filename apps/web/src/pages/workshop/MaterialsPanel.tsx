@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { TranslateToggle } from '../../components/TranslateToggle.js';
 import { apiFetch } from '../../lib/api.js';
 import { formatDateTime, safeHttpUrl } from '../../lib/format.js';
 
@@ -19,6 +21,9 @@ interface ResourceRow {
 
 export function MaterialsPanel({ workshopId }: { workshopId: string }) {
   const { t, i18n } = useTranslation();
+  const [translatedAnnouncements, setTranslatedAnnouncements] = useState<Record<string, string>>(
+    {},
+  );
 
   const announcements = useQuery({
     queryKey: ['announcements', workshopId],
@@ -47,7 +52,22 @@ export function MaterialsPanel({ workshopId }: { workshopId: string }) {
                 <div className="kv-muted" style={{ fontSize: '0.85rem' }}>
                   {formatDateTime(a.createdAt, i18n.language)}
                 </div>
-                <p style={{ whiteSpace: 'pre-wrap', margin: '0.35rem 0 0' }}>{a.content}</p>
+                <p style={{ whiteSpace: 'pre-wrap', margin: '0.35rem 0 0' }}>
+                  {translatedAnnouncements[a._id] ?? a.content}
+                </p>
+                <div style={{ marginTop: '0.4rem' }}>
+                  <TranslateToggle
+                    text={a.content}
+                    onTranslated={(tr) =>
+                      setTranslatedAnnouncements((prev) => {
+                        const next = { ...prev };
+                        if (tr) next[a._id] = tr;
+                        else delete next[a._id];
+                        return next;
+                      })
+                    }
+                  />
+                </div>
               </div>
             ))}
           </div>

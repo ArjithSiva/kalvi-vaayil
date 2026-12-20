@@ -3,6 +3,7 @@ import {
   Award,
   BookOpen,
   Calendar,
+  Download,
   MessageSquare,
   QrCode,
   Smartphone,
@@ -13,11 +14,13 @@ import { useTranslation } from 'react-i18next';
 import { AnimatedContent } from '../components/AnimatedContent.js';
 import { useAuth } from '../lib/authContext.js';
 import { useAuthModal } from '../lib/authModalContext.js';
+import { usePwaInstall } from '../lib/pwaInstallContext.js';
 
 export function HomePage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { openAuth } = useAuthModal();
+  const { canInstall, isInstalled, installing, promptInstall } = usePwaInstall();
 
   // Open the Login/Register popup on first unauthenticated visit (dismissible with X to view hero)
   useEffect(() => {
@@ -82,6 +85,17 @@ export function HomePage() {
             <Link to="/login" viewTransition className="kv-btn kv-btn-secondary">
               {t('auth.login')}
             </Link>
+            {canInstall && !isInstalled && (
+              <button
+                type="button"
+                className="kv-btn kv-btn-secondary"
+                disabled={installing}
+                onClick={() => void promptInstall()}
+              >
+                <Download size={18} strokeWidth={1.75} aria-hidden="true" />
+                <span>{installing ? t('pwa.installing') : t('pwa.install')}</span>
+              </button>
+            )}
           </div>
         </section>
       </AnimatedContent>

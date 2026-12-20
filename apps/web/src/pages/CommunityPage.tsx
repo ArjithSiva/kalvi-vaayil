@@ -4,6 +4,7 @@ import { ThumbsUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AnimatedContent } from '../components/AnimatedContent.js';
 import { Skeleton } from '../components/Skeleton.js';
+import { TranslateToggle } from '../components/TranslateToggle.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/authContext.js';
 
@@ -21,6 +22,7 @@ export function CommunityPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [content, setContent] = useState('');
+  const [translatedPosts, setTranslatedPosts] = useState<Record<string, string>>({});
 
   const postsQuery = useQuery({
     queryKey: ['community', 'posts'],
@@ -89,7 +91,9 @@ export function CommunityPage() {
           {postsQuery.data.items.map((post, i) => (
             <AnimatedContent key={post._id} distance={12} delayMs={Math.min(i * 45, 225)}>
               <article className="cord-item kv-hero-leaf">
-                <p style={{ marginBottom: '0.5rem' }}>{post.content}</p>
+                <p style={{ marginBottom: '0.5rem' }}>
+                  {translatedPosts[post._id] ?? post.content}
+                </p>
                 <div
                   style={{
                     display: 'flex',
@@ -99,7 +103,27 @@ export function CommunityPage() {
                     flexWrap: 'wrap',
                   }}
                 >
-                  <small className="kv-muted">{post.authorId?.name ?? ''}</small>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.6rem',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <small className="kv-muted">{post.authorId?.name ?? ''}</small>
+                    <TranslateToggle
+                      text={post.content}
+                      onTranslated={(tr) =>
+                        setTranslatedPosts((prev) => {
+                          const next = { ...prev };
+                          if (tr) next[post._id] = tr;
+                          else delete next[post._id];
+                          return next;
+                        })
+                      }
+                    />
+                  </div>
                   <button
                     type="button"
                     className="kv-btn kv-btn-secondary"

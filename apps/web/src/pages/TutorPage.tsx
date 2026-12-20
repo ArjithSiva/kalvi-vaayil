@@ -1,9 +1,17 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AnimatedContent } from '../components/AnimatedContent.js';
 import { apiFetch } from '../lib/api.js';
+import type { RecorderSession } from '../lib/audioRecorder.js';
 import { formatDateTime } from '../lib/format.js';
+import {
+  detectSimpleLang,
+  synthesizeSpeech,
+  transcribeAudio,
+  useLanguageStatus,
+} from '../lib/language.js';
 import { shouldResetAfterDelete } from '../lib/slice2.js';
 
 interface ModelEntry {
@@ -45,6 +53,75 @@ export function TutorPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [loadingConvId, setLoadingConvId] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [playingIdx, setPlayingIdx] = useState<number | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const recorderRef = useRef<RecorderSession | null>(null);
+
+  const langStatusQuery = useLanguageStatus();
+  const canTts = Boolean(langStatusQuery.data?.enabled && langStatusQuery.data.tts);
+  const canAsr = Boolean(langStatusQuery.data?.enabled && langStatusQuery.data.asr);
+
+  const stopAudio = () => {
+    audioRef.current?.pause();
+    audioRef.current = null;
+    setPlayingIdx(null);
+  };
+
+  const toggleListen = async (idx: number, content: string) => {
+    setSpeechError(null);
+    if (playingIdx === idx) {
+      stopAudio();
+      return;
+    }
+    stopAudio();
+    try {
+      const lang = detectSimpleLang(content);
+      const res = await synthesizeSpeech(content.slice(0, 1000), lang);
+      const audio = new Audio(`data:${res.mimeType};base64,${res.audioBase64}`);
+      audioRef.current = audio;
+      setPlayingIdx(idx);
+      audio.onended = () => setPlayingIdx(null);
+      audio.onerror = () => setPlayingIdx(null);
+      await audio.play();
+    } catch (err) {
+      setPlayingIdx(null);
+      setSpeechError(err instanceof Error ? err.message : t('common.error'));
+    }
+  };
+
+  const toggleMic = async () => {
+    setSpeechError(null);
+    if (recording && recorderRef.current) {
+      setRecording(false);
+      const session = recorderRef.current;
+      recorderRef.current = null;
+      try {
+        const audioBase64 = await session.stop();
+        const lang = i18n.language === 'ta' ? 'ta' : 'en';
+        const res = await transcribeAudio(audioBase64, lang);
+        if (res.transcript) {
+          setInput((prev) => (prev ? `${prev} ${res.transcript}` : res.transcript));
+        }
+      } catch (err) {
+        setSpeechError(err instanceof Error ? err.message : t('common.error'));
+      }
+      return;
+    }
+    try {
+      const { startWavRecording } = await import('../lib/audioRecorder.js');
+      recorderRef.current = await startWavRecording();
+      setRecording(true);
+    } catch (err) {
+      setRecording(false);
+      const msg =
+        err instanceof Error && err.message === 'UNSUPPORTED'
+          ? t('lang.micUnsupported')
+          : t('lang.micDenied');
+      setSpeechError(msg);
+    }
+  };
 
   const modelsQuery = useQuery({
     queryKey: ['ai-models'],
@@ -300,6 +377,23 @@ export function TutorPage() {
                   {m.failedOver ? ` — ${t('tutor.backupUsed')}` : ''}
                 </small>
               )}
+              {m.role === 'assistant' && canTts && (
+                <div style={{ marginTop: '0.45rem' }}>
+                  <button
+                    type="button"
+                    className="kv-btn kv-btn-secondary"
+                    style={{ minHeight: 32, padding: '0 0.6rem', fontSize: '0.82rem' }}
+                    onClick={() => void toggleListen(idx, m.content)}
+                  >
+                    {playingIdx === idx ? (
+                      <VolumeX size={14} strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <Volume2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    <span>{playingIdx === idx ? t('lang.stopAudio') : t('lang.listen')}</span>
+                  </button>
+                </div>
+              )}
             </div>
           ))
         )}
@@ -316,10 +410,33 @@ export function TutorPage() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
+        {canAsr && (
+          <button
+            type="button"
+            className="kv-btn kv-btn-secondary"
+            aria-label={recording ? t('lang.listening') : t('lang.speak')}
+            onClick={() => void toggleMic()}
+            style={
+              recording ? { borderColor: 'var(--kv-mark)', color: 'var(--kv-mark)' } : undefined
+            }
+          >
+            {recording ? (
+              <MicOff size={18} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Mic size={18} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>{recording ? t('lang.listening') : t('lang.speak')}</span>
+          </button>
+        )}
         <button type="submit" disabled={sending} className="kv-btn kv-btn-primary">
           {sending ? t('common.loading') : t('tutor.send')}
         </button>
       </form>
+      {speechError && (
+        <p className="kv-tag kv-tag-mark" role="alert" style={{ marginTop: '0.5rem' }}>
+          {speechError}
+        </p>
+      )}
       <p className="kv-muted" style={{ fontSize: '0.85rem', marginTop: '0.5rem' }}>
         {t('tutor.note')}
       </p>

@@ -1,3 +1,4 @@
+import { DisabledBhashiniAdapter, UlcaBhashiniAdapter } from './adapters/bhashiniAdapter.js';
 import { CloudinaryStorageAdapter } from './adapters/cloudinaryStorage.js';
 import { HttpMailerAdapter } from './adapters/httpMailer.js';
 import { GeminiProvider, GroqProvider } from './adapters/llmProviders.js';
@@ -49,6 +50,16 @@ async function main() {
   if (config.GROQ_API_KEY) llmProviders.push(new GroqProvider(config.GROQ_API_KEY));
   if (config.GEMINI_API_KEY) llmProviders.push(new GeminiProvider(config.GEMINI_API_KEY));
 
+  const bhashini =
+    config.BHASHINI_USER_ID && config.BHASHINI_API_KEY
+      ? new UlcaBhashiniAdapter({
+          userId: config.BHASHINI_USER_ID,
+          apiKey: config.BHASHINI_API_KEY,
+          pipelineId: config.BHASHINI_PIPELINE_ID || undefined,
+          keyValue,
+        })
+      : new DisabledBhashiniAdapter();
+
   if (config.NODE_ENV === 'production') {
     if (
       config.STORAGE_DRIVER === 'memory' ||
@@ -90,6 +101,7 @@ async function main() {
     keyValue,
     storage,
     llmProviders,
+    bhashini,
   });
 
   const stopInlineWorker = shouldRunInlineWorker(config)

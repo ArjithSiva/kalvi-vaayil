@@ -10,7 +10,7 @@ apps/
   web/                 React 19 + Vite + TypeScript strict (PWA, Direction A: Olai)
 packages/
   contracts/           Shared Zod schemas -> TypeScript types -> OpenAPI 3.1
-  i18n/                English & Tamil locales (850 leaf keys) + CI parity checker
+  i18n/                English & Tamil locales (868 leaf keys) + CI parity checker
   config/              Shared tsconfig & ESLint presets
 design/                Approved Olai tokens & HTML mockups
 docs/                  Architecture, scaling, EduMind comparison, port-map, ADRs
@@ -57,7 +57,7 @@ legacy/                Read-only v1 reference (git tag: v1-aurex)
 
 ## Quality Gates
 
-- `pnpm i18n:check` — verifies `en.json` and `ta.json` have identical keys, non-empty values, and matching `{{variables}}` (**850 leaf keys**).
+- `pnpm i18n:check` — verifies `en.json` and `ta.json` have identical keys, non-empty values, and matching `{{variables}}` (**868 leaf keys**).
 - `pnpm lint` — ESLint across all workspaces.
 - `pnpm typecheck` — TypeScript strict check across all workspaces (after building shared packages).
 - `pnpm test` — Vitest unit, integration, and 64-prompt bilingual AI guardrails eval suite (`76` tests: 4 contracts, 56 API, 16 web).
@@ -79,6 +79,7 @@ legacy/                Read-only v1 reference (git tag: v1-aurex)
 - `/api/v1/engagement/*` — announcements, in-app notifications, atomic feedback ratings (confirmed-registration gated, `GET .../feedback/me`, public `GET .../feedback/summary`).
 - `/api/v1/certificates/*` — server-graded quizzes (`GET .../quiz/manage` for owners/admins; participant `GET .../quiz` omits answers), idempotent issuance (`KV-YYYY-NNNNNN`), on-demand bilingual PDF (`GET /:id/pdf`, Noto Sans Tamil + verify QR), rate-limited HMAC public verify API, revocation.
 - `/api/v1/ai/*` — live model catalog, education-only AI Tutor, strictly grounded workshop chat (Groq + Gemini failover).
+- `/api/v1/language/*` — Bhashini EN↔TA translation, TTS read-aloud, and ASR voice input (3-step live ULCA pipeline discovery, cached in `KeyValuePort`, graceful `503` when unconfigured).
 - `/api/v1/community/*` — posts, replies, helpful reactions, accept answer, moderation reports.
 - `/api/v1/recommendations` — explainable rule-based workshop recommendations.
 - `/api/v1/admin/*` — stats, organizer approvals, AI & global settings, reports, audit log.

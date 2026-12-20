@@ -41,6 +41,7 @@ Create a [Resend](https://resend.com) or [Brevo](https://brevo.com) account, ver
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Recommended | See 1.C |
 | `STORAGE_DRIVER`, `CLOUDINARY_*` | Yes | See 1.B |
 | `GROQ_API_KEY`, `GEMINI_API_KEY` | Recommended | See 1.E |
+| `BHASHINI_USER_ID`, `BHASHINI_API_KEY` | Optional | Enables EN↔TA translation, TTS, and ASR via live ULCA pipeline discovery (`BHASHINI_PIPELINE_ID` optional override). Disabled cleanly (`503`) when unset |
 | `MAIL_PROVIDER`, `MAIL_API_KEY`, `MAIL_FROM` | Recommended | See 1.D |
 | `LOG_LEVEL`, `SENTRY_DSN` | No | `info` / optional error tracking |
 

@@ -35,6 +35,11 @@ const EnvSchema = z
     GROQ_API_KEY: z.string().optional().or(z.literal('')),
     GEMINI_API_KEY: z.string().optional().or(z.literal('')),
 
+    BHASHINI_USER_ID: z.string().optional().or(z.literal('')),
+    BHASHINI_API_KEY: z.string().optional().or(z.literal('')),
+    /** Optional ULCA pipeline ID override. When unset, pipelines are discovered dynamically online. */
+    BHASHINI_PIPELINE_ID: z.string().optional().or(z.literal('')),
+
     STORAGE_DRIVER: z.enum(['cloudinary', 'r2', 'memory']).default('cloudinary'),
     CLOUDINARY_CLOUD_NAME: z.string().optional().or(z.literal('')),
     CLOUDINARY_API_KEY: z.string().optional().or(z.literal('')),

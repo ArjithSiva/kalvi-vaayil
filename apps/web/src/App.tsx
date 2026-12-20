@@ -7,6 +7,7 @@ import { RequireAuth } from './components/RequireAuth.js';
 import { Skeleton } from './components/Skeleton.js';
 import { AuthProvider, useAuth } from './lib/authContext.js';
 import { AuthModalProvider } from './lib/authModalContext.js';
+import { PwaInstallProvider } from './lib/pwaInstallContext.js';
 import { queryClient } from './lib/queryClient.js';
 
 const HomePage = lazy(() => import('./pages/HomePage.js').then((m) => ({ default: m.HomePage })));
@@ -92,107 +93,109 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <AuthModalProvider>
-          <BrowserRouter>
-            <Suspense
-              fallback={
-                <div style={{ padding: '1.5rem' }}>
-                  <Skeleton rows={5} />
-                </div>
-              }
-            >
-              <Routes>
-                <Route element={<Layout />}>
-                  {/* Public routes */}
-                  <Route index element={<RootRoute />} />
-                  <Route path="discover" element={<DiscoverPage />} />
-                  <Route path="workshops/:id" element={<WorkshopDetailPage />} />
-                  <Route path="verify/:verificationId" element={<VerifyCertificatePage />} />
-                  <Route path="login" element={<LoginPage />} />
-                  <Route path="register" element={<RegisterPage />} />
-                  <Route path="forgot-password" element={<ForgotPasswordPage />} />
-                  <Route path="reset-password" element={<ResetPasswordPage />} />
-                  <Route path="verify-email" element={<VerifyEmailPage />} />
-                  <Route path="p/:username" element={<PortfolioPage />} />
+          <PwaInstallProvider>
+            <BrowserRouter>
+              <Suspense
+                fallback={
+                  <div style={{ padding: '1.5rem' }}>
+                    <Skeleton rows={5} />
+                  </div>
+                }
+              >
+                <Routes>
+                  <Route element={<Layout />}>
+                    {/* Public routes */}
+                    <Route index element={<RootRoute />} />
+                    <Route path="discover" element={<DiscoverPage />} />
+                    <Route path="workshops/:id" element={<WorkshopDetailPage />} />
+                    <Route path="verify/:verificationId" element={<VerifyCertificatePage />} />
+                    <Route path="login" element={<LoginPage />} />
+                    <Route path="register" element={<RegisterPage />} />
+                    <Route path="forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="reset-password" element={<ResetPasswordPage />} />
+                    <Route path="verify-email" element={<VerifyEmailPage />} />
+                    <Route path="p/:username" element={<PortfolioPage />} />
 
-                  {/* Authenticated-only routes */}
-                  <Route
-                    path="tutor"
-                    element={
-                      <RequireAuth>
-                        <TutorPage />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="community"
-                    element={
-                      <RequireAuth>
-                        <CommunityPage />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="certificates"
-                    element={
-                      <RequireAuth>
-                        <CertificatesPage />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="settings"
-                    element={
-                      <RequireAuth>
-                        <SettingsPage />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="change-password"
-                    element={
-                      <RequireAuth>
-                        <ChangePasswordPage />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="notifications"
-                    element={
-                      <RequireAuth>
-                        <NotificationsPage />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="gatepass/:workshopId"
-                    element={
-                      <RequireAuth>
-                        <GatePassPage />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="organizer"
-                    element={
-                      <RequireAuth>
-                        <OrganizerPage />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="admin"
-                    element={
-                      <RequireAuth>
-                        <AdminPage />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route path="*" element={<NotFoundPage />} />
-                </Route>
-              </Routes>
-            </Suspense>
-            <AuthModal />
-          </BrowserRouter>
+                    {/* Authenticated-only routes */}
+                    <Route
+                      path="tutor"
+                      element={
+                        <RequireAuth>
+                          <TutorPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="community"
+                      element={
+                        <RequireAuth>
+                          <CommunityPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="certificates"
+                      element={
+                        <RequireAuth>
+                          <CertificatesPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="settings"
+                      element={
+                        <RequireAuth>
+                          <SettingsPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="change-password"
+                      element={
+                        <RequireAuth>
+                          <ChangePasswordPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="notifications"
+                      element={
+                        <RequireAuth>
+                          <NotificationsPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="gatepass/:workshopId"
+                      element={
+                        <RequireAuth>
+                          <GatePassPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="organizer"
+                      element={
+                        <RequireAuth>
+                          <OrganizerPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="admin"
+                      element={
+                        <RequireAuth>
+                          <AdminPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Route>
+                </Routes>
+              </Suspense>
+              <AuthModal />
+            </BrowserRouter>
+          </PwaInstallProvider>
         </AuthModalProvider>
       </AuthProvider>
     </QueryClientProvider>

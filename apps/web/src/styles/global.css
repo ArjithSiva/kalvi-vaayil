@@ -298,6 +298,15 @@ dialog::backdrop {
   align-items: start;
 }
 
+.kv-mobile-only {
+  display: inline-flex;
+}
+@media (min-width: 961px) {
+  .kv-mobile-only {
+    display: none !important;
+  }
+}
+
 .kv-bottom-nav {
   display: none;
   position: fixed;
@@ -339,6 +348,15 @@ dialog::backdrop {
   .kv-nav {
     display: none;
   }
+  .kv-mobile-only {
+    display: inline-flex;
+  }
+  @media (min-width: 961px) {
+    .kv-mobile-only {
+      display: none !important;
+    }
+  }
+
   .kv-bottom-nav {
     display: grid;
   }

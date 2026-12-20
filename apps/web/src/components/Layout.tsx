@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   BookOpen,
   Calendar,
+  Download,
   Languages,
   LogOut,
   MessageSquare,
@@ -13,6 +14,7 @@ import {
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/authContext.js';
+import { usePwaInstall } from '../lib/pwaInstallContext.js';
 
 function getInitialTheme(): 'light' | 'dark' {
   if (typeof window === 'undefined') return 'light';
@@ -22,6 +24,7 @@ function getInitialTheme(): 'light' | 'dark' {
 export function Layout() {
   const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
+  const { canInstall, isInstalled, installing, promptInstall } = usePwaInstall();
   const navigate = useNavigate();
   const [offline, setOffline] = useState(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
@@ -152,7 +155,20 @@ export function Layout() {
         </header>
       ) : (
         /* No top bar before login: only compact floating EN/தமிழ் + Dark mode toggles in top-right */
-        <div className="kv-floating-controls">{controls}</div>
+        <div className="kv-floating-controls">
+          {canInstall && !isInstalled && (
+            <button
+              type="button"
+              className="kv-btn kv-btn-secondary kv-topbar-btn kv-mobile-only"
+              disabled={installing}
+              onClick={() => void promptInstall()}
+              aria-label={t('pwa.install')}
+            >
+              <Download size={17} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
+          {controls}
+        </div>
       )}
 
       {offline && (
@@ -201,6 +217,24 @@ export function Layout() {
             <MessageSquare size={19} strokeWidth={1.75} aria-hidden="true" />
             <span>{t('nav.community')}</span>
           </NavLink>
+          {canInstall && !isInstalled && (
+            <button
+              type="button"
+              className="kv-bnav-link"
+              disabled={installing}
+              onClick={() => void promptInstall()}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: 'var(--kv-accent)',
+                fontWeight: 600,
+              }}
+            >
+              <Download size={19} strokeWidth={1.75} aria-hidden="true" />
+              <span>{t('pwa.installShort')}</span>
+            </button>
+          )}
         </nav>
       )}
     </div>
