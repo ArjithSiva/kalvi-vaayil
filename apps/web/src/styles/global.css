@@ -495,8 +495,21 @@ html.pwa :is(input, textarea, [contenteditable='true'], pre, code, p, li, td) {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   padding: 1.5rem;
+  text-align: center;
+}
+.kv-door-wrap-compact {
+  gap: 0.35rem;
+  padding: 0;
+  width: 100%;
+}
+.kv-door-label {
+  font-size: 0.84rem;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: break-word;
 }
 .kv-door {
   width: 44px;
@@ -506,12 +519,19 @@ html.pwa :is(input, textarea, [contenteditable='true'], pre, code, p, li, td) {
   border-radius: 22px 22px 0 0;
   overflow: hidden;
   perspective: 120px;
+  flex-shrink: 0;
+}
+.kv-door-sm {
+  width: 30px;
+  height: 40px;
+  border-width: 3px;
+  border-radius: 15px 15px 0 0;
 }
 .kv-door-leaf {
   display: block;
   width: 100%;
   height: 100%;
-  background: #d9c58b;
+  background: var(--kv-leaf);
   transform-origin: left center;
 }
 @keyframes kv-door-open {
@@ -523,19 +543,38 @@ html.pwa :is(input, textarea, [contenteditable='true'], pre, code, p, li, td) {
     transform: rotateY(-78deg);
   }
 }
-.kv-door-leaf {
-  animation: kv-door-open 1.3s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .kv-door-leaf {
+    animation: kv-door-open 1.3s ease-in-out infinite;
+  }
 }
 .kv-pull {
   position: fixed;
-  top: -110px;
+  top: calc(env(safe-area-inset-top) + 4.5rem);
   left: 50%;
-  z-index: 60;
+  z-index: 25;
+  width: 184px;
+  min-height: 92px;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: var(--kv-surface);
   border: 1px solid var(--kv-line);
-  border-radius: var(--kv-radius-md);
-  font-size: 0.85rem;
-  white-space: nowrap;
+  border-radius: var(--kv-radius-lg);
+  box-shadow: 0 6px 18px rgba(27, 26, 23, 0.16);
+  pointer-events: none;
+  transition:
+    transform 200ms var(--kv-ease),
+    opacity 180ms var(--kv-ease);
+}
+.kv-pull.is-dragging {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kv-pull {
+    transition: none;
+  }
 }
 
 /* Quick tour */
@@ -591,6 +630,40 @@ dialog.kv-sheet {
   border-radius: var(--kv-radius-md) var(--kv-radius-md) 0 0;
   background: var(--kv-surface);
   color: var(--kv-ink);
+  transform: translateY(100%);
+  opacity: 0;
+  transition:
+    transform 200ms ease-out,
+    opacity 180ms ease-out;
+}
+dialog.kv-sheet::backdrop {
+  background: rgba(27, 26, 23, 0.58);
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+dialog.kv-sheet[data-state='open'] {
+  transform: translateY(0);
+  opacity: 1;
+}
+dialog.kv-sheet[data-state='open']::backdrop {
+  opacity: 1;
+}
+dialog.kv-sheet[data-state='closing'] {
+  transform: translateY(100%);
+  opacity: 0;
+  transition:
+    transform 150ms ease-in,
+    opacity 150ms ease-in;
+}
+dialog.kv-sheet[data-state='closing']::backdrop {
+  opacity: 0;
+  transition: opacity 150ms ease-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.kv-sheet,
+  dialog.kv-sheet::backdrop {
+    transition: none;
+  }
 }
 .kv-sheet-grid {
   display: grid;

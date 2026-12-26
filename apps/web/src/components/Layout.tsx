@@ -39,7 +39,49 @@ export function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const sheetRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => sheetRef.current?.close(), [location.pathname]);
+  const sheetCloseTimer = useRef<number | null>(null);
+  const [sheetState, setSheetState] = useState<'closed' | 'open' | 'closing'>('closed');
+
+  const closeSheet = () => {
+    const dialog = sheetRef.current;
+    if (!dialog || !dialog.open) return;
+    const reduced =
+      document.documentElement.getAttribute('data-motion') === 'reduce' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    if (reduced) {
+      dialog.close();
+      setSheetState('closed');
+      return;
+    }
+    setSheetState('closing');
+    if (sheetCloseTimer.current !== null) window.clearTimeout(sheetCloseTimer.current);
+    sheetCloseTimer.current = window.setTimeout(() => {
+      dialog.close();
+      setSheetState('closed');
+      sheetCloseTimer.current = null;
+    }, 150);
+  };
+
+  const openSheet = () => {
+    const dialog = sheetRef.current;
+    if (!dialog) return;
+    if (sheetCloseTimer.current !== null) {
+      window.clearTimeout(sheetCloseTimer.current);
+      sheetCloseTimer.current = null;
+    }
+    if (!dialog.open) dialog.showModal();
+    window.requestAnimationFrame(() => setSheetState('open'));
+  };
+
+  useEffect(() => {
+    return () => {
+      if (sheetCloseTimer.current !== null) window.clearTimeout(sheetCloseTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    closeSheet();
+  }, [location.pathname]);
   const [offline, setOffline] = useState(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
@@ -244,12 +286,7 @@ export function Layout() {
             <MessageSquare size={19} strokeWidth={1.75} aria-hidden="true" />
             <span>{t('nav.community')}</span>
           </NavLink>
-          <button
-            type="button"
-            className="kv-bnav-link"
-            data-tour="more"
-            onClick={() => sheetRef.current?.showModal()}
-          >
+          <button type="button" className="kv-bnav-link" data-tour="more" onClick={openSheet}>
             <Menu size={19} strokeWidth={1.75} aria-hidden="true" />
             <span>{t('nav.more')}</span>
           </button>
@@ -260,9 +297,14 @@ export function Layout() {
         <dialog
           ref={sheetRef}
           className="kv-sheet"
+          data-state={sheetState}
           aria-label={t('nav.more')}
+          onCancel={(e) => {
+            e.preventDefault();
+            closeSheet();
+          }}
           onClick={(e) => {
-            if (e.target === sheetRef.current) sheetRef.current?.close();
+            if (e.target === sheetRef.current) closeSheet();
           }}
         >
           <div className="kv-sheet-grid">
