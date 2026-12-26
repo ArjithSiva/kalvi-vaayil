@@ -49,6 +49,7 @@ import { SchedulerLeaseModel } from '../src/platform/schedulerLease.js';
 async function main() {
   const config = loadConfig();
   const logger = createLogger(config.LOG_LEVEL);
+  logger.info({ dbName: config.MONGODB_DB_NAME }, 'Syncing MongoDB indexes');
   await connectMongo(config, logger);
 
   const models = [

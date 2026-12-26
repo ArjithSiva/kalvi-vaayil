@@ -10,6 +10,14 @@ const EnvSchema = z
 
     MONGODB_URI: z.string().min(1).default('mongodb://localhost:27017'),
     MONGODB_DB_NAME: z.string().min(1).default('kalvi_vaayil'),
+    /** MongoDB server selection timeout in ms (default 20s for slower DNS/TLS handshakes). */
+    MONGO_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(20000),
+    /** IP family for MongoDB sockets (4 avoids slow IPv6 fallback stalls on some ISPs). */
+    MONGO_IP_FAMILY: z.coerce
+      .number()
+      .int()
+      .refine((v) => v === 4 || v === 6, 'MONGO_IP_FAMILY must be 4 or 6')
+      .default(4),
 
     JWT_ACCESS_SECRET: z.string().min(32).default('dev-access-secret-change-me-32-chars-min'),
     JWT_REFRESH_SECRET: z.string().min(32).default('dev-refresh-secret-change-me-32-chars-min'),

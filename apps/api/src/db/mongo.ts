@@ -8,7 +8,9 @@ export async function connectMongo(config: AppConfig, logger: Logger): Promise<v
     dbName: config.MONGODB_DB_NAME,
     autoIndex: config.NODE_ENV !== 'production',
     maxPoolSize: 20,
-    serverSelectionTimeoutMS: 5000,
+    serverSelectionTimeoutMS: config.MONGO_SERVER_SELECTION_TIMEOUT_MS,
+    connectTimeoutMS: 10000,
+    family: config.MONGO_IP_FAMILY,
   });
 
   const connectedDb = mongoose.connection.db?.databaseName;
