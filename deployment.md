@@ -43,6 +43,7 @@ Create a [Resend](https://resend.com) or [Brevo](https://brevo.com) account, ver
 | `GROQ_API_KEY`, `GEMINI_API_KEY` | Recommended | See 1.E |
 | `STORAGE_AUTO_CLEANUP` | No (default `false`) | Strictly opt-in. Set `true` only to schedule daily orphan-only cleanup (deletes unreferenced files only; active resources, submissions, and avatars are never deleted automatically). Explicit 30-day purge is manual only via Admin → Storage (`mode: "expired"`) |
 | `BHASHINI_USER_ID`, `BHASHINI_API_KEY` | Optional | Enables EN↔TA translation, TTS, and ASR via live ULCA pipeline discovery (`BHASHINI_PIPELINE_ID` optional override). Disabled cleanly (`503`) when unset |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Optional | Enables in-app LiveKit live classes with automatic attendance (`wss://...` URL for browser; API converts to `https://` for `RoomServiceClient`). Fails closed (`503`) when unset. Set LiveKit Cloud webhook URL to `https://<render-api>/api/v1/webhooks/livekit` |
 | `MAIL_PROVIDER`, `MAIL_API_KEY`, `MAIL_FROM` | Recommended | See 1.D |
 | `LOG_LEVEL`, `SENTRY_DSN` | No | `info` / optional error tracking |
 

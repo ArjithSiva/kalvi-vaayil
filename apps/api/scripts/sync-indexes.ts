@@ -19,11 +19,17 @@ import {
 } from '../src/modules/certificates/schema.js';
 import { CommunityPostModel, ReportModel } from '../src/modules/community/schema.js';
 import {
+  CourseModuleModel,
+  LearningPathModel,
+  LessonProgressModel,
+} from '../src/modules/courses/schema.js';
+import {
   AnnouncementModel,
   FeedbackModel,
   NotificationModel,
 } from '../src/modules/engagement/schema.js';
 import { GatePassModel } from '../src/modules/gatepass/schema.js';
+import { LiveIntervalModel, LiveWebhookEventModel } from '../src/modules/live/schema.js';
 import { OrgModel } from '../src/modules/orgs/schema.js';
 import { RegistrationModel, WaitlistModel } from '../src/modules/registrations/schema.js';
 import {
@@ -60,6 +66,11 @@ async function main() {
     AttendanceModel,
     PresenceChallengeModel,
     PresenceCheckModel,
+    LiveIntervalModel,
+    LiveWebhookEventModel,
+    CourseModuleModel,
+    LessonProgressModel,
+    LearningPathModel,
     GatePassModel,
     AnnouncementModel,
     NotificationModel,

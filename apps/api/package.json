@@ -26,6 +26,7 @@
     "express": "^5.1.0",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
+    "livekit-server-sdk": "^2.21.0",
     "mammoth": "^1.13.1",
     "mongoose": "^9.13.6",
     "pdf-lib": "^1.17.1",

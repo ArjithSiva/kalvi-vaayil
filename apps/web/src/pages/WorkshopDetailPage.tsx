@@ -32,6 +32,9 @@ interface WorkshopDetailResponse {
     confirmedCount: number;
     organizerId: string;
     topics: string[];
+    liveMode?: 'external_link' | 'livekit';
+    attendanceThresholdPct?: number;
+    liveScheduledMinutes?: number | null;
   };
   sessions: Array<{
     _id: string;
@@ -272,6 +275,13 @@ export function WorkshopDetailPage() {
 
         <AnimatedContent distance={14} delayMs={60}>
           <h2>{t('workshop.sessions')}</h2>
+          {isMember && workshop.liveMode === 'livekit' && (
+            <div style={{ marginBottom: '0.75rem' }}>
+              <Link to={`/workshops/${workshop._id}/live`} className="kv-btn kv-btn-primary">
+                {t('live.joinClass')}
+              </Link>
+            </div>
+          )}
           {sessions.length > 0 ? (
             <div className="cord-list">
               {sessions.map((s) => {
@@ -326,7 +336,15 @@ export function WorkshopDetailPage() {
             {isConfirmed && <AssignmentsLearnerPanel workshopId={workshop._id} />}
             <QuizPanel workshopId={workshop._id} />
             {isConfirmed && <CertificatePanel workshopId={workshop._id} />}
-            {isManager && <OrganizerToolsPanel workshopId={workshop._id} sessions={sessions} />}
+            {isManager && (
+              <OrganizerToolsPanel
+                workshopId={workshop._id}
+                sessions={sessions}
+                liveMode={workshop.liveMode ?? 'external_link'}
+                attendanceThresholdPct={workshop.attendanceThresholdPct ?? 70}
+                liveScheduledMinutes={workshop.liveScheduledMinutes ?? null}
+              />
+            )}
           </>
         ) : (
           <p className="kv-muted">{t('workshop.membersOnly')}</p>

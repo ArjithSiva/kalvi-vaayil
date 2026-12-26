@@ -23,6 +23,8 @@ import { createEngagementRouter } from './modules/engagement/routes.js';
 import { DisabledBhashiniAdapter } from './adapters/bhashiniAdapter.js';
 import { createGatePassRouter } from './modules/gatepass/routes.js';
 import { createLanguageRouter } from './modules/language/routes.js';
+import { SdkLiveKitAdapter, type LiveKitPort } from './modules/live/adapter.js';
+import { createLiveKitWebhookHandler, createLiveRouter } from './modules/live/routes.js';
 import { createRecommendationsRouter } from './modules/recommendations/routes.js';
 import { createResourcesRouter } from './modules/resources/routes.js';
 import { createRegistrationsRouter } from './modules/registrations/routes.js';
@@ -43,6 +45,7 @@ export interface AppDependencies {
   storage?: StoragePort;
   llmProviders?: LlmProviderPort[];
   bhashini?: BhashiniPort;
+  liveKit?: LiveKitPort;
 }
 
 export function createApp(deps: AppDependencies): Express {
@@ -70,6 +73,16 @@ export function createApp(deps: AppDependencies): Express {
   );
 
   app.use(compression());
+
+  const liveKit = deps.liveKit ?? new SdkLiveKitAdapter(config);
+  // Mount LiveKit webhook BEFORE express.json(), sanitizeBody, and per-IP rate limiters
+  // so raw-body SHA-256 verification succeeds and burst join events are never rate-limited.
+  app.post(
+    '/api/v1/webhooks/livekit',
+    express.raw({ type: ['application/webhook+json', 'application/json'], limit: '256kb' }),
+    createLiveKitWebhookHandler(liveKit, logger),
+  );
+
   // Scoped 1 MB JSON parser for base64 WAV speech-to-text payloads; all other routes stay at 100 kb.
   app.use('/api/v1/language/asr', express.json({ limit: '1mb' }));
   app.use(express.json({ limit: '100kb' }));
@@ -127,6 +140,7 @@ export function createApp(deps: AppDependencies): Express {
   if (deps.authService && deps.keyValue) {
     v1.use('/auth', createAuthRouter(deps.authService, deps.keyValue));
     v1.use('/workshops', createWorkshopsRouter(deps.authService));
+    v1.use('/', createLiveRouter(deps.authService, deps.keyValue, liveKit, config));
     v1.use('/registrations', createRegistrationsRouter(deps.authService));
     v1.use('/attendance', createAttendanceRouter(deps.authService, config));
     v1.use('/admin', createAdminRouter(deps.authService));

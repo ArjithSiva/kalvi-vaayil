@@ -45,7 +45,15 @@ const EnvSchema = z
     CLOUDINARY_API_KEY: z.string().optional().or(z.literal('')),
     CLOUDINARY_API_SECRET: z.string().optional().or(z.literal('')),
     /** Opt-in daily removal of unreferenced (orphaned) files. Must be "true" to enable the schedule. */
-    STORAGE_AUTO_CLEANUP: z.enum(['true', 'false']).default('false'),
+    STORAGE_AUTO_CLEANUP: z
+      .enum(['true', 'false', ''])
+      .default('false')
+      .transform((v): 'true' | 'false' => (v === 'true' ? 'true' : 'false')),
+
+    /** LiveKit Cloud / self-hosted server settings (optional; live classes fail closed when unset). */
+    LIVEKIT_URL: z.string().optional().or(z.literal('')),
+    LIVEKIT_API_KEY: z.string().optional().or(z.literal('')),
+    LIVEKIT_API_SECRET: z.string().optional().or(z.literal('')),
 
     MAIL_PROVIDER: z.enum(['resend', 'brevo', '']).default(''),
     MAIL_API_KEY: z.string().optional().or(z.literal('')),
@@ -105,6 +113,15 @@ const EnvSchema = z
   });
 
 export type AppConfig = z.infer<typeof EnvSchema>;
+
+/** True when LiveKit live-class endpoints have all required configuration. */
+export function isLiveKitConfigured(config: AppConfig): boolean {
+  return Boolean(
+    config.LIVEKIT_URL?.trim() &&
+    config.LIVEKIT_API_KEY?.trim() &&
+    config.LIVEKIT_API_SECRET?.trim(),
+  );
+}
 
 /** Secret used for HMAC signing of QR codes, certificate links and gate passes. */
 export function getSigningSecret(config: AppConfig): string {

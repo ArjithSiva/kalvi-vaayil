@@ -1,5 +1,5 @@
 import mongoose, { Schema, type Model, type Types } from 'mongoose';
-import type { WorkshopMode, WorkshopStatus } from '@kalvi/contracts';
+import type { LiveMode, WorkshopMode, WorkshopStatus } from '@kalvi/contracts';
 
 export interface OrganizerSettingsDoc {
   _id: Types.ObjectId;
@@ -53,6 +53,9 @@ export interface WorkshopDoc {
   endDate: Date | null;
   durationDays: number;
   totalClassesCount: number;
+  liveMode: LiveMode;
+  attendanceThresholdPct: number;
+  liveScheduledMinutes: number | null;
   averageRating: number;
   totalRatings: number;
   deletedAt: Date | null;
@@ -81,6 +84,9 @@ const workshopSchema = new Schema<WorkshopDoc>(
     endDate: { type: Date, default: null },
     durationDays: { type: Number, default: 1, min: 1 },
     totalClassesCount: { type: Number, default: 1, min: 1 },
+    liveMode: { type: String, enum: ['external_link', 'livekit'], default: 'external_link' },
+    attendanceThresholdPct: { type: Number, default: 70, min: 10, max: 100 },
+    liveScheduledMinutes: { type: Number, default: null, min: 5, max: 720 },
     averageRating: { type: Number, default: 0, min: 0, max: 5 },
     totalRatings: { type: Number, default: 0, min: 0 },
     deletedAt: { type: Date, default: null },

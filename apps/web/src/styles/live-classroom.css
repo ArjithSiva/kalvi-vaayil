@@ -1,0 +1,156 @@
+/* Lazy-loaded ONLY inside LiveClassroomPage (/workshops/:id/live).
+ * Overrides LiveKit default variables to match Kalvi Vaayil Design Direction A (Olai).
+ * Strictly no violet/indigo/purple/magenta and no glassmorphism.
+ */
+.kv-live-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  --lk-bg: var(--kv-bg);
+  --lk-bg2: var(--kv-surface);
+  --lk-bg3: var(--kv-surface-alt);
+  --lk-bg4: var(--kv-surface-alt);
+  --lk-fg: var(--kv-ink);
+  --lk-fg2: var(--kv-muted);
+  --lk-fg3: var(--kv-muted);
+  --lk-border-color: var(--kv-line);
+  --lk-accent-bg: var(--kv-accent);
+  --lk-accent-fg: var(--kv-accent-ink);
+  --lk-accent2: var(--kv-accent);
+  --lk-accent3: var(--kv-accent);
+  --lk-accent4: var(--kv-accent);
+  --lk-danger: var(--kv-mark);
+  --lk-danger-fg: #ffffff;
+  --lk-control-bg: var(--kv-surface);
+  --lk-control-hover-bg: var(--kv-surface-alt);
+  --lk-control-active-bg: var(--kv-accent);
+  --lk-control-active-hover-bg: var(--kv-accent);
+  --lk-control-fg: var(--kv-ink);
+  --lk-border-radius: var(--kv-radius-md);
+  --lk-font-family: var(--kv-font-body);
+}
+
+.kv-live-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--kv-line);
+  padding-bottom: 0.75rem;
+}
+
+.kv-live-lobby {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (max-width: 780px) {
+  .kv-live-lobby {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kv-live-preview {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--kv-surface-alt);
+  border: 1px solid var(--kv-line);
+  border-radius: var(--kv-radius-md);
+  object-fit: cover;
+  display: block;
+}
+
+.kv-live-stage-wrap {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kv-live-stage-wrap.has-side {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+@media (max-width: 900px) {
+  .kv-live-stage-wrap.has-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kv-live-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.kv-live-tile {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--kv-surface-alt);
+  border: 1px solid var(--kv-line);
+  border-radius: var(--kv-radius-md);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kv-live-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kv-live-tile-label {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  background: var(--kv-surface);
+  color: var(--kv-ink);
+  border: 1px solid var(--kv-line);
+  border-radius: var(--kv-radius-sm);
+  padding: 0.15rem 0.5rem;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.kv-live-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--kv-surface);
+  border: 1px solid var(--kv-line);
+  border-radius: var(--kv-radius-md);
+}
+
+.kv-live-side {
+  background: var(--kv-surface);
+  border: 1px solid var(--kv-line);
+  border-radius: var(--kv-radius-md);
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.kv-live-progress {
+  width: 100%;
+  height: 8px;
+  background: var(--kv-surface-alt);
+  border: 1px solid var(--kv-line);
+  border-radius: var(--kv-radius-sm);
+  overflow: hidden;
+}
+
+.kv-live-progress-fill {
+  height: 100%;
+  background: var(--kv-accent);
+  transition: width 300ms var(--kv-ease);
+}

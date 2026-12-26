@@ -11,6 +11,7 @@ export const RegistrationModeSchema = z
   .enum(['online', 'physical', 'both'])
   .openapi('RegistrationMode');
 export const AttendanceModeSchema = z.enum(['manual', 'qr', 'csv']).openapi('AttendanceMode');
+export const LiveModeSchema = z.enum(['external_link', 'livekit']).openapi('LiveMode');
 
 /** Only http(s) links are accepted so stored URLs can never be `javascript:` or `data:` payloads. */
 export const HttpUrlSchema = z
@@ -31,6 +32,9 @@ const WorkshopBaseSchema = z.object({
   endDate: z.string().datetime().optional(),
   durationDays: z.coerce.number().int().min(1).max(60).default(1),
   totalClassesCount: z.coerce.number().int().min(1).max(200).default(1),
+  liveMode: LiveModeSchema.default('external_link'),
+  attendanceThresholdPct: z.coerce.number().int().min(10).max(100).default(70),
+  liveScheduledMinutes: z.coerce.number().int().min(5).max(720).optional(),
 });
 
 const endNotBeforeStart = (v: { startDate?: string; endDate?: string }) =>
@@ -76,6 +80,7 @@ export const RegisterWorkshopSchema = z
 export type WorkshopMode = z.infer<typeof WorkshopModeSchema>;
 export type WorkshopStatus = z.infer<typeof WorkshopStatusSchema>;
 export type RegistrationMode = z.infer<typeof RegistrationModeSchema>;
+export type LiveMode = z.infer<typeof LiveModeSchema>;
 export type CreateWorkshopInput = z.infer<typeof CreateWorkshopSchema>;
 export type UpdateWorkshopInput = z.infer<typeof UpdateWorkshopSchema>;
 export type CreateSessionInput = z.infer<typeof CreateSessionSchema>;

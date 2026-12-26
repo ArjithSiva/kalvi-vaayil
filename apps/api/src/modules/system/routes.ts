@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { Router } from 'express';
 import { z } from 'zod';
-import type { AppConfig } from '../../config/env.js';
+import { isLiveKitConfigured, type AppConfig } from '../../config/env.js';
 import type { LlmProviderPort } from '../../ports/llm.js';
 import type { StoragePort } from '../../ports/storage.js';
 import { recordAudit } from '../audit/schema.js';
@@ -82,6 +82,7 @@ export function createSystemRouter(authService: AuthService, deps: SystemDeps): 
           entry('storage', Boolean(config.CLOUDINARY_CLOUD_NAME && config.CLOUDINARY_API_KEY)),
           entry('mail', Boolean(config.MAIL_PROVIDER && config.MAIL_API_KEY && config.MAIL_FROM)),
           entry('bhashini', Boolean(config.BHASHINI_USER_ID && config.BHASHINI_API_KEY)),
+          entry('livekit', isLiveKitConfigured(config)),
         ],
       });
     } catch (err) {

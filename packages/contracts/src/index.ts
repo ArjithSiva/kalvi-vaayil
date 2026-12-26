@@ -3,6 +3,7 @@ import { z } from 'zod';
 export * from './auth.js';
 export * from './workshops.js';
 export * from './domain.js';
+export * from './live.js';
 
 export const ObjectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ObjectId');
 

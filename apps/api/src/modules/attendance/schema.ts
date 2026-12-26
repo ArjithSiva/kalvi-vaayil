@@ -7,7 +7,8 @@ export interface AttendanceDoc {
   workshopId: Types.ObjectId;
   userId: Types.ObjectId;
   status: 'present' | 'absent';
-  method: 'manual' | 'qr' | 'csv' | 'presence';
+  method: 'manual' | 'qr' | 'csv' | 'presence' | 'livekit_auto';
+  durationSeconds?: number;
   markedAt: Date;
 }
 
@@ -18,7 +19,12 @@ const attendanceSchema = new Schema<AttendanceDoc>(
     workshopId: { type: Schema.Types.ObjectId, ref: 'Workshop', required: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     status: { type: String, enum: ['present', 'absent'], default: 'present' },
-    method: { type: String, enum: ['manual', 'qr', 'csv', 'presence'], required: true },
+    method: {
+      type: String,
+      enum: ['manual', 'qr', 'csv', 'presence', 'livekit_auto'],
+      required: true,
+    },
+    durationSeconds: { type: Number, min: 0 },
     markedAt: { type: Date, default: () => new Date() },
   },
   { timestamps: true, versionKey: 'v' },

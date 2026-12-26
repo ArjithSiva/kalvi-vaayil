@@ -55,9 +55,14 @@ function SessionRoster({ workshopId, sessionId }: { workshopId: string; sessionI
   const records = useQuery({
     queryKey: ['session-attendance', sessionId],
     queryFn: () =>
-      apiFetch<{ items: { userId: { _id: string } | null; status: string }[] }>(
-        `/api/v1/attendance/sessions/${sessionId}`,
-      ),
+      apiFetch<{
+        items: {
+          userId: { _id: string } | null;
+          status: string;
+          method?: string;
+          durationSeconds?: number;
+        }[];
+      }>(`/api/v1/attendance/sessions/${sessionId}`),
   });
   const mark = useMutation({
     mutationFn: (input: { userId: string; status: 'present' | 'absent' }) =>
@@ -81,24 +86,41 @@ function SessionRoster({ workshopId, sessionId }: { workshopId: string; sessionI
   const present = new Set(
     records.data?.items.filter((r) => r.status === 'present').map((r) => r.userId?._id),
   );
+  const recordByUser = new Map(
+    (records.data?.items ?? []).flatMap((r) => (r.userId?._id ? [[r.userId._id, r]] : [])),
+  );
   const people = (roster.data?.items ?? []).flatMap((r) => (r.userId ? [r.userId] : []));
   if (people.length === 0) return <p className="kv-muted">{t('organizer.noParticipants')}</p>;
 
   return (
     <div className="kv-stack" style={{ marginTop: '0.5rem' }}>
-      {people.map((p) => (
-        <label key={p._id} className="kv-row">
-          <input
-            type="checkbox"
-            checked={present.has(p._id)}
-            disabled={mark.isPending}
-            onChange={(e) =>
-              mark.mutate({ userId: p._id, status: e.target.checked ? 'present' : 'absent' })
-            }
-          />
-          <span>{p.name}</span>
-        </label>
-      ))}
+      {people.map((p) => {
+        const rec = recordByUser.get(p._id);
+        const mins =
+          typeof rec?.durationSeconds === 'number'
+            ? Math.round((rec.durationSeconds / 60) * 10) / 10
+            : null;
+        return (
+          <label key={p._id} className="kv-row" style={{ flexWrap: 'wrap' }}>
+            <input
+              type="checkbox"
+              checked={present.has(p._id)}
+              disabled={mark.isPending}
+              onChange={(e) =>
+                mark.mutate({ userId: p._id, status: e.target.checked ? 'present' : 'absent' })
+              }
+            />
+            <span>{p.name}</span>
+            {mins !== null && <span className="kv-muted">({mins}m)</span>}
+            {rec?.method === 'livekit_auto' && (
+              <span className="kv-tag">{t('organizer.badgeAuto')}</span>
+            )}
+            {rec?.method === 'manual' && (
+              <span className="kv-tag">{t('organizer.badgeManual')}</span>
+            )}
+          </label>
+        );
+      })}
     </div>
   );
 }
@@ -163,9 +185,15 @@ function IssuedCertificates({ workshopId }: { workshopId: string }) {
 export function OrganizerToolsPanel({
   workshopId,
   sessions,
+  liveMode: initialLiveMode = 'external_link',
+  attendanceThresholdPct: initialThreshold = 70,
+  liveScheduledMinutes: initialMinutes = null,
 }: {
   workshopId: string;
   sessions: SessionRow[];
+  liveMode?: 'external_link' | 'livekit';
+  attendanceThresholdPct?: number;
+  liveScheduledMinutes?: number | null;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -174,6 +202,30 @@ export function OrganizerToolsPanel({
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [liveMode, setLiveMode] = useState<'external_link' | 'livekit'>(initialLiveMode);
+  const [thresholdPct, setThresholdPct] = useState(initialThreshold);
+  const [scheduledMinutes, setScheduledMinutes] = useState(
+    initialMinutes ? String(initialMinutes) : '',
+  );
+  const [liveSaved, setLiveSaved] = useState<string | null>(null);
+
+  const saveLiveSettings = useMutation({
+    mutationFn: () =>
+      apiFetch(`/api/v1/workshops/${workshopId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          liveMode,
+          attendanceThresholdPct: thresholdPct,
+          ...(scheduledMinutes.trim() ? { liveScheduledMinutes: Number(scheduledMinutes) } : {}),
+        }),
+      }),
+    onSuccess: () => {
+      setLiveSaved(t('common.success'));
+      void qc.invalidateQueries({ queryKey: ['workshop', workshopId] });
+      void qc.invalidateQueries({ queryKey: ['live-status', workshopId] });
+    },
+    onError: (err) => setLiveSaved(err instanceof Error ? err.message : t('common.error')),
+  });
 
   const post = async (e: FormEvent) => {
     e.preventDefault();
@@ -208,6 +260,69 @@ export function OrganizerToolsPanel({
   return (
     <section className="kv-hero-leaf" style={{ borderLeftColor: 'var(--kv-mark)' }}>
       <h2>{t('organizer.tools')}</h2>
+
+      <h3>{t('organizer.liveSettings')}</h3>
+      <form
+        className="kv-stack"
+        style={{ marginBottom: '1.25rem' }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveLiveSettings.mutate();
+        }}
+      >
+        <label className="kv-row">
+          <span>{t('organizer.liveMode')}</span>
+          <select
+            className="kv-input"
+            value={liveMode}
+            onChange={(e) => setLiveMode(e.target.value as 'external_link' | 'livekit')}
+          >
+            <option value="external_link">{t('organizer.liveModeExternal')}</option>
+            <option value="livekit">{t('organizer.liveModeLivekit')}</option>
+          </select>
+        </label>
+        <div className="kv-row" style={{ flexWrap: 'wrap' }}>
+          <label className="kv-row">
+            <span>{t('organizer.liveThreshold')}</span>
+            <input
+              type="number"
+              className="kv-input"
+              style={{ width: '90px' }}
+              min={10}
+              max={100}
+              value={thresholdPct}
+              onChange={(e) => setThresholdPct(Number(e.target.value))}
+            />
+          </label>
+          <label className="kv-row">
+            <span>{t('organizer.liveMinutes')}</span>
+            <input
+              type="number"
+              className="kv-input"
+              style={{ width: '100px' }}
+              min={5}
+              max={720}
+              placeholder="60"
+              value={scheduledMinutes}
+              onChange={(e) => setScheduledMinutes(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="kv-row">
+          <button
+            type="submit"
+            className="kv-btn kv-btn-secondary"
+            disabled={saveLiveSettings.isPending}
+          >
+            {t('organizer.saveLive')}
+          </button>
+          {liveSaved && (
+            <span className="kv-tag" role="status">
+              {liveSaved}
+            </span>
+          )}
+        </div>
+      </form>
 
       <h3>{t('workshop.sessions')}</h3>
       {sessions.map((s) => (

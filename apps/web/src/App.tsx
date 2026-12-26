@@ -27,6 +27,9 @@ const DiscoverPage = lazy(() =>
 const WorkshopDetailPage = lazy(() =>
   import('./pages/WorkshopDetailPage.js').then((m) => ({ default: m.WorkshopDetailPage })),
 );
+const LiveClassroomPage = lazy(() =>
+  import('./pages/LiveClassroomPage.js').then((m) => ({ default: m.LiveClassroomPage })),
+);
 const TutorPage = lazy(() =>
   import('./pages/TutorPage.js').then((m) => ({ default: m.TutorPage })),
 );
@@ -109,6 +112,14 @@ export function App() {
                     <Route path="discover" element={<DiscoverPage />} />
                     <Route path="paths" element={<PathsPage />} />
                     <Route path="workshops/:id" element={<WorkshopDetailPage />} />
+                    <Route
+                      path="workshops/:id/live"
+                      element={
+                        <RequireAuth>
+                          <LiveClassroomPage />
+                        </RequireAuth>
+                      }
+                    />
                     <Route path="verify/:verificationId" element={<VerifyCertificatePage />} />
                     <Route path="login" element={<LoginPage />} />
                     <Route path="register" element={<RegisterPage />} />
