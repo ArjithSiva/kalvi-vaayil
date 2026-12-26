@@ -1,20 +1,31 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
+  Award,
+  Bell,
   BookOpen,
   Calendar,
+  ClipboardList,
   Download,
   Languages,
   LogOut,
+  Menu,
   MessageSquare,
   Moon,
+  Route as RouteIcon,
+  Settings,
+  Shield,
   Sparkles,
   Sun,
   WifiOff,
 } from 'lucide-react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/authContext.js';
 import { usePwaInstall } from '../lib/pwaInstallContext.js';
+
+const UpdateAppButton = lazy(() =>
+  import('./UpdateAppButton.js').then((m) => ({ default: m.UpdateAppButton })),
+);
 
 function getInitialTheme(): 'light' | 'dark' {
   if (typeof window === 'undefined') return 'light';
@@ -26,6 +37,9 @@ export function Layout() {
   const { user, logout } = useAuth();
   const { canInstall, isInstalled, installing, promptInstall } = usePwaInstall();
   const navigate = useNavigate();
+  const location = useLocation();
+  const sheetRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => sheetRef.current?.close(), [location.pathname]);
   const [offline, setOffline] = useState(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
@@ -60,8 +74,9 @@ export function Layout() {
   };
 
   const handleLogout = async () => {
+    // Leave the protected page first, so signing in again starts at Home, not on that page.
+    navigate('/', { replace: true });
     await logout();
-    navigate('/', { viewTransition: true });
   };
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -110,19 +125,22 @@ export function Layout() {
 
           {!user.mustChangePassword && (
             <nav className="kv-nav" aria-label={t('nav.navigation')}>
-              <NavLink to="/" end viewTransition className={navClass}>
+              <NavLink to="/" end viewTransition className={navClass} data-tour="home">
                 {t('nav.dashboard')}
               </NavLink>
-              <NavLink to="/discover" viewTransition className={navClass}>
+              <NavLink to="/discover" viewTransition className={navClass} data-tour="discover">
                 {t('nav.discover')}
               </NavLink>
-              <NavLink to="/tutor" viewTransition className={navClass}>
+              <NavLink to="/tutor" viewTransition className={navClass} data-tour="tutor">
                 {t('nav.tutor')}
               </NavLink>
-              <NavLink to="/community" viewTransition className={navClass}>
+              <NavLink to="/community" viewTransition className={navClass} data-tour="community">
                 {t('nav.community')}
               </NavLink>
-              <NavLink to="/certificates" viewTransition className={navClass}>
+              <NavLink to="/paths" viewTransition className={navClass}>
+                {t('nav.paths')}
+              </NavLink>
+              <NavLink to="/certificates" viewTransition className={navClass} data-tour="more">
                 {t('nav.certificates')}
               </NavLink>
               {(user.role === 'organizer' || user.role === 'admin') && (
@@ -142,6 +160,15 @@ export function Layout() {
           )}
 
           <div className="kv-topbar-controls">
+            {!user.mustChangePassword && (
+              <NavLink
+                to="/notifications"
+                className="kv-btn kv-btn-secondary kv-topbar-btn"
+                aria-label={t('nav.notifications')}
+              >
+                <Bell size={17} strokeWidth={1.75} aria-hidden="true" />
+              </NavLink>
+            )}
             {controls}
             <button
               type="button"
@@ -201,41 +228,80 @@ export function Layout() {
 
       {user && !user.mustChangePassword && (
         <nav className="kv-bottom-nav" aria-label={t('nav.navigation')}>
-          <NavLink to="/" end viewTransition className={bnavClass}>
+          <NavLink to="/" end viewTransition className={bnavClass} data-tour="home">
             <Calendar size={19} strokeWidth={1.75} aria-hidden="true" />
             <span>{t('nav.dashboard')}</span>
           </NavLink>
-          <NavLink to="/discover" viewTransition className={bnavClass}>
+          <NavLink to="/discover" viewTransition className={bnavClass} data-tour="discover">
             <BookOpen size={19} strokeWidth={1.75} aria-hidden="true" />
             <span>{t('nav.discover')}</span>
           </NavLink>
-          <NavLink to="/tutor" viewTransition className={bnavClass}>
+          <NavLink to="/tutor" viewTransition className={bnavClass} data-tour="tutor">
             <Sparkles size={19} strokeWidth={1.75} aria-hidden="true" />
             <span>{t('nav.tutor')}</span>
           </NavLink>
-          <NavLink to="/community" viewTransition className={bnavClass}>
+          <NavLink to="/community" viewTransition className={bnavClass} data-tour="community">
             <MessageSquare size={19} strokeWidth={1.75} aria-hidden="true" />
             <span>{t('nav.community')}</span>
           </NavLink>
-          {canInstall && !isInstalled && (
-            <button
-              type="button"
-              className="kv-bnav-link"
-              disabled={installing}
-              onClick={() => void promptInstall()}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: 'var(--kv-accent)',
-                fontWeight: 600,
-              }}
-            >
-              <Download size={19} strokeWidth={1.75} aria-hidden="true" />
-              <span>{t('pwa.installShort')}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            className="kv-bnav-link"
+            data-tour="more"
+            onClick={() => sheetRef.current?.showModal()}
+          >
+            <Menu size={19} strokeWidth={1.75} aria-hidden="true" />
+            <span>{t('nav.more')}</span>
+          </button>
         </nav>
+      )}
+
+      {user && !user.mustChangePassword && (
+        <dialog
+          ref={sheetRef}
+          className="kv-sheet"
+          aria-label={t('nav.more')}
+          onClick={(e) => {
+            if (e.target === sheetRef.current) sheetRef.current?.close();
+          }}
+        >
+          <div className="kv-sheet-grid">
+            {[
+              { to: '/paths', icon: RouteIcon, label: t('nav.paths'), show: true },
+              { to: '/certificates', icon: Award, label: t('nav.certificates'), show: true },
+              { to: '/notifications', icon: Bell, label: t('nav.notifications'), show: true },
+              { to: '/settings', icon: Settings, label: t('nav.settings'), show: true },
+              {
+                to: '/organizer',
+                icon: ClipboardList,
+                label: t('nav.organizer'),
+                show: user.role === 'organizer' || user.role === 'admin',
+              },
+              { to: '/admin', icon: Shield, label: t('nav.admin'), show: user.role === 'admin' },
+            ]
+              .filter((item) => item.show)
+              .map(({ to, icon: Icon, label }) => (
+                <NavLink key={to} to={to} className="kv-btn kv-btn-secondary">
+                  <Icon size={18} aria-hidden="true" />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            <Suspense fallback={null}>
+              <UpdateAppButton />
+            </Suspense>
+            {canInstall && !isInstalled && (
+              <button
+                type="button"
+                className="kv-btn kv-btn-primary"
+                disabled={installing}
+                onClick={() => void promptInstall()}
+              >
+                <Download size={18} aria-hidden="true" />
+                <span>{t('pwa.installShort')}</span>
+              </button>
+            )}
+          </div>
+        </dialog>
       )}
     </div>
   );

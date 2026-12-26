@@ -7,14 +7,14 @@
  *    so a new deploy is picked up immediately instead of serving an old index.html.
  *  - Hashed build assets (/assets/*) are immutable, so they are cache-first.
  */
-const CACHE_NAME = 'kalvi-vaayil-shell-v3';
+const CACHE_NAME = 'kalvi-vaayil-shell-v4';
 const SHELL_URL = '/';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(['/manifest.webmanifest', '/icon.svg']))
+      .then((cache) => cache.addAll(['/manifest.webmanifest', '/icon-v2.svg']))
       .then(() => self.skipWaiting()),
   );
 });
@@ -75,7 +75,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.pathname === '/manifest.webmanifest' || url.pathname === '/icon.svg') {
+  if (url.pathname === '/manifest.webmanifest' || url.pathname === '/icon-v2.svg') {
     event.respondWith(
       caches.match(req).then((cached) => {
         const network = fetch(req).then((res) => {

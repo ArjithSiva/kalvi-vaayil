@@ -26,12 +26,14 @@
     "express": "^5.1.0",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
+    "mammoth": "^1.13.1",
     "mongoose": "^9.13.6",
     "pdf-lib": "^1.17.1",
     "pino": "^9.6.0",
     "pino-http": "^10.4.0",
     "qrcode": "^1.5.4",
     "regenerator-runtime": "^0.14.1",
+    "unpdf": "^3.1.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {

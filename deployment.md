@@ -41,6 +41,7 @@ Create a [Resend](https://resend.com) or [Brevo](https://brevo.com) account, ver
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Recommended | See 1.C |
 | `STORAGE_DRIVER`, `CLOUDINARY_*` | Yes | See 1.B |
 | `GROQ_API_KEY`, `GEMINI_API_KEY` | Recommended | See 1.E |
+| `STORAGE_AUTO_CLEANUP` | No (default `false`) | Strictly opt-in. Set `true` only to schedule daily orphan-only cleanup (deletes unreferenced files only; active resources, submissions, and avatars are never deleted automatically). Explicit 30-day purge is manual only via Admin → Storage (`mode: "expired"`) |
 | `BHASHINI_USER_ID`, `BHASHINI_API_KEY` | Optional | Enables EN↔TA translation, TTS, and ASR via live ULCA pipeline discovery (`BHASHINI_PIPELINE_ID` optional override). Disabled cleanly (`503`) when unset |
 | `MAIL_PROVIDER`, `MAIL_API_KEY`, `MAIL_FROM` | Recommended | See 1.D |
 | `LOG_LEVEL`, `SENTRY_DSN` | No | `info` / optional error tracking |
@@ -49,6 +50,15 @@ Create a [Resend](https://resend.com) or [Brevo](https://brevo.com) account, ver
 | Variable | Required | Description |
 |---|---|---|
 | `VITE_API_URL` | Yes | Render API base URL, no trailing slash (e.g. `https://kalvi-api.onrender.com`). Read **at build time**, so redeploy after changing it |
+
+## Before deploying this release
+
+1. **Keep `STORAGE_AUTO_CLEANUP` unset or `false` unless you want scheduled orphan-only cleanup.** Scheduled cleanup never deletes active course materials, submissions, or avatars; the 30-day retention purge runs only when an admin manually invokes `mode: "expired"`.
+2. In Cloudinary → Settings → Security, allow delivery of PDF and ZIP files, or PDF materials may not open.
+3. Run `pnpm install` (new API dependencies: `unpdf`, `mammoth`) and run `sync-indexes` (step 2 below).
+4. Files uploaded by the previous version may sit under a doubled folder path; re-upload any that do not open.
+5. After deploy, open Admin → AI models and press "Test models and find working ones", then check Admin → System health.
+6. Installed phones: the app icon changes when the app is reinstalled (Android may also refresh it by itself later).
 
 ## 3. Deploy Steps
 

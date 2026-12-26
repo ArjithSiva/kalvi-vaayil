@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../lib/api.js';
@@ -8,73 +8,126 @@ import {
   type EditableQuizQuestion,
 } from '../../lib/slice1.js';
 
-interface ManageQuizResponse {
-  quiz: {
-    id: string;
-    title: string;
-    passingScore: number;
-    maxAttempts: number;
-    questions: Array<{
-      question: string;
-      options: string[];
-      correctOption: number;
-      explanation?: string;
-      points: number;
-    }>;
-  } | null;
+interface SavedQuiz {
+  id: string;
+  title: string;
+  passingScore: number;
+  maxAttempts: number;
+  questions: Array<{
+    question: string;
+    options: string[];
+    correctOption: number;
+    explanation?: string;
+    points: number;
+  }>;
 }
 
+/** All quizzes of a workshop: pick one to edit, add another, or delete one. */
 export function QuizBuilderPanel({ workshopId }: { workshopId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const [selected, setSelected] = useState<string | null>(null);
+  const list = useQuery({
+    queryKey: ['quizzes', workshopId],
+    queryFn: () =>
+      apiFetch<{ items: SavedQuiz[] }>(`/api/v1/certificates/workshops/${workshopId}/quizzes`),
+  });
+  const reload = () => qc.invalidateQueries({ queryKey: ['quizzes', workshopId] });
+  const remove = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/api/v1/certificates/quizzes/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setSelected(null);
+      void reload();
+    },
+  });
+  if (!list.data) return null;
+  const current = list.data.items.find((q) => q.id === selected) ?? null;
 
-  const [title, setTitle] = useState('');
-  const [passingScore, setPassingScore] = useState(60);
-  const [maxAttempts, setMaxAttempts] = useState(3);
-  const [questions, setQuestions] = useState<EditableQuizQuestion[]>([createBlankQuestion()]);
-  const [hydrated, setHydrated] = useState(false);
+  return (
+    <section style={{ marginTop: '1.5rem' }}>
+      <h3>{t('quiz.builder.title')}</h3>
+      <div className="kv-row">
+        {list.data.items.map((q) => (
+          <button
+            key={q.id}
+            type="button"
+            className={`kv-btn ${selected === q.id ? 'kv-btn-primary' : 'kv-btn-secondary'}`}
+            onClick={() => setSelected(q.id)}
+          >
+            {q.title}
+          </button>
+        ))}
+        <button
+          type="button"
+          className={`kv-btn ${selected === null ? 'kv-btn-primary' : 'kv-btn-secondary'}`}
+          onClick={() => setSelected(null)}
+        >
+          + {t('quiz.builder.new')}
+        </button>
+        {current && (
+          <button
+            type="button"
+            className="kv-btn kv-btn-mark"
+            onClick={() => window.confirm(t('common.confirmDelete')) && remove.mutate(current.id)}
+          >
+            {t('community.delete')}
+          </button>
+        )}
+      </div>
+      <QuizEditor
+        key={current?.id ?? `new-${list.data.items.length}`}
+        workshopId={workshopId}
+        existing={current}
+        onSaved={(id) => {
+          void reload();
+          setSelected(id);
+        }}
+      />
+    </section>
+  );
+}
+
+function QuizEditor({
+  workshopId,
+  existing,
+  onSaved,
+}: {
+  workshopId: string;
+  existing: SavedQuiz | null;
+  onSaved: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+
+  const [title, setTitle] = useState(existing?.title ?? '');
+  const [passingScore, setPassingScore] = useState(existing?.passingScore ?? 60);
+  const [maxAttempts, setMaxAttempts] = useState(existing?.maxAttempts ?? 3);
+  const [questions, setQuestions] = useState<EditableQuizQuestion[]>(() =>
+    existing?.questions.length
+      ? existing.questions.map((q) => ({
+          question: q.question,
+          options: [...q.options],
+          correctOption: q.correctOption,
+          explanation: q.explanation ?? '',
+          points: q.points ?? 1,
+        }))
+      : [createBlankQuestion()],
+  );
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const manageQuiz = useQuery({
-    queryKey: ['quiz-manage', workshopId],
-    queryFn: () =>
-      apiFetch<ManageQuizResponse>(`/api/v1/certificates/workshops/${workshopId}/quiz/manage`),
-  });
-
-  useEffect(() => {
-    if (hydrated || !manageQuiz.data) return;
-    const existing = manageQuiz.data.quiz;
-    if (existing) {
-      setTitle(existing.title);
-      setPassingScore(existing.passingScore);
-      setMaxAttempts(existing.maxAttempts);
-      setQuestions(
-        existing.questions.length > 0
-          ? existing.questions.map((q) => ({
-              question: q.question,
-              options: q.options.length >= 2 ? [...q.options] : [...q.options, ''],
-              correctOption: q.correctOption,
-              explanation: q.explanation ?? '',
-              points: q.points ?? 1,
-            }))
-          : [createBlankQuestion()],
-      );
-    }
-    setHydrated(true);
-  }, [hydrated, manageQuiz.data]);
-
   const saveMutation = useMutation({
     mutationFn: (payload: ReturnType<typeof buildQuizPayload> & { ok: true }) =>
-      apiFetch(`/api/v1/certificates/workshops/${workshopId}/quiz`, {
-        method: 'PUT',
-        body: JSON.stringify(payload.data),
-      }),
-    onSuccess: () => {
+      apiFetch<{ id: string }>(
+        existing
+          ? `/api/v1/certificates/quizzes/${existing.id}`
+          : `/api/v1/certificates/workshops/${workshopId}/quizzes`,
+        { method: existing ? 'PUT' : 'POST', body: JSON.stringify(payload.data) },
+      ),
+    onSuccess: (saved) => {
       setError(null);
       setNotice(t('quiz.builder.saved'));
-      void qc.invalidateQueries({ queryKey: ['quiz', workshopId] });
-      void qc.invalidateQueries({ queryKey: ['quiz-manage', workshopId] });
+      onSaved(saved.id);
     },
     onError: (err) => {
       setNotice(null);
@@ -134,14 +187,7 @@ export function QuizBuilderPanel({ workshopId }: { workshopId: string }) {
   };
 
   return (
-    <section
-      style={{
-        marginTop: '1.5rem',
-        paddingTop: '1.25rem',
-        borderTop: '1px solid var(--kv-line)',
-      }}
-    >
-      <h3>{t('quiz.builder.title')}</h3>
+    <section style={{ marginTop: '1rem' }}>
       <p className="kv-muted" style={{ marginTop: 0 }}>
         {t('quiz.builder.subtitle')}
       </p>

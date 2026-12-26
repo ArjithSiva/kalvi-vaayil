@@ -5,6 +5,7 @@ import type { AuthResponse } from '@kalvi/contracts';
 import { AnimatedContent } from '../components/AnimatedContent.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/authContext.js';
+import { PasswordInput } from '../components/PasswordInput.js';
 
 export function RegisterPage() {
   const { t, i18n } = useTranslation();
@@ -112,10 +113,9 @@ export function RegisterPage() {
             >
               {t('auth.password')}
             </label>
-            <input
+            <PasswordInput
               id="reg-pass"
               className="kv-input"
-              type="password"
               minLength={8}
               required
               value={password}

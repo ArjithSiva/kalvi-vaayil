@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../lib/api.js';
@@ -177,6 +177,8 @@ export function AssignmentsManagerPanel({ workshopId }: { workshopId: string }) 
   const [dueDate, setDueDate] = useState('');
   const [maxScore, setMaxScore] = useState(100);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -212,10 +214,70 @@ export function AssignmentsManagerPanel({ workshopId }: { workshopId: string }) 
     },
   });
 
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['assignments', workshopId] });
+  const fail = (err: unknown) => {
+    setNotice(null);
+    setError(err instanceof Error ? err.message : t('common.error'));
+  };
+
+  const updateMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/api/v1/learning/assignments/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title,
+          description,
+          maxScore: Number(maxScore),
+          dueDate: dueDate ? new Date(dueDate).toISOString() : null,
+        }),
+      }),
+    onSuccess: () => {
+      stopEditing();
+      setError(null);
+      setNotice(t('assignment.manage.updated'));
+      refresh();
+    },
+    onError: fail,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/api/v1/learning/assignments/${id}`, { method: 'DELETE' }),
+    onSuccess: (_res, id) => {
+      if (editingId === id) stopEditing();
+      refresh();
+    },
+    onError: fail,
+  });
+
+  const stopEditing = () => {
+    setEditingId(null);
+    setTitle('');
+    setDescription('');
+    setDueDate('');
+    setMaxScore(100);
+  };
+
+  const startEditing = (a: AssignmentRow) => {
+    setEditingId(a._id);
+    setTitle(a.title);
+    setDescription(a.description);
+    // datetime-local wants local time without a zone.
+    const due = a.dueDate ? new Date(a.dueDate) : null;
+    setDueDate(
+      due
+        ? new Date(due.getTime() - due.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+        : '',
+    );
+    setMaxScore(a.maxScore);
+    formRef.current?.scrollIntoView({ block: 'start' });
+  };
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    createMutation.mutate();
+    if (editingId) updateMutation.mutate(editingId);
+    else createMutation.mutate();
   };
 
   return (
@@ -229,6 +291,7 @@ export function AssignmentsManagerPanel({ workshopId }: { workshopId: string }) 
       <h3>{t('assignment.manage.title')}</h3>
 
       <form
+        ref={formRef}
         onSubmit={onSubmit}
         style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}
       >
@@ -275,14 +338,20 @@ export function AssignmentsManagerPanel({ workshopId }: { workshopId: string }) 
             />
           </label>
         </div>
-        <button
-          type="submit"
-          className="kv-btn kv-btn-primary"
-          style={{ alignSelf: 'flex-start' }}
-          disabled={createMutation.isPending}
-        >
-          {t('assignment.manage.create')}
-        </button>
+        <div className="kv-row">
+          <button
+            type="submit"
+            className="kv-btn kv-btn-primary"
+            disabled={createMutation.isPending || updateMutation.isPending}
+          >
+            {editingId ? t('common.save') : t('assignment.manage.create')}
+          </button>
+          {editingId && (
+            <button type="button" className="kv-btn kv-btn-secondary" onClick={stopEditing}>
+              {t('common.cancel')}
+            </button>
+          )}
+        </div>
       </form>
 
       {error && (
@@ -328,6 +397,25 @@ export function AssignmentsManagerPanel({ workshopId }: { workshopId: string }) 
                   onClick={() => setExpandedId((cur) => (cur === a._id ? null : a._id))}
                 >
                   {t('assignment.manage.viewSubmissions')}
+                </button>
+                <button
+                  type="button"
+                  className="kv-btn kv-btn-secondary"
+                  style={{ minHeight: 36, padding: '0 0.75rem' }}
+                  onClick={() => startEditing(a)}
+                >
+                  {t('courses.edit')}
+                </button>
+                <button
+                  type="button"
+                  className="kv-btn kv-btn-mark"
+                  style={{ minHeight: 36, padding: '0 0.75rem' }}
+                  disabled={deleteMutation.isPending}
+                  onClick={() => {
+                    if (window.confirm(t('common.confirmDelete'))) deleteMutation.mutate(a._id);
+                  }}
+                >
+                  {t('community.delete')}
                 </button>
               </div>
               {expandedId === a._id && <SubmissionGrader assignment={a} />}

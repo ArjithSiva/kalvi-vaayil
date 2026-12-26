@@ -4,11 +4,18 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthModal } from './components/AuthModal.js';
 import { Layout } from './components/Layout.js';
 import { RequireAuth } from './components/RequireAuth.js';
-import { Skeleton } from './components/Skeleton.js';
+import { DoorLoader } from './components/DoorLoader.js';
 import { AuthProvider, useAuth } from './lib/authContext.js';
 import { AuthModalProvider } from './lib/authModalContext.js';
 import { PwaInstallProvider } from './lib/pwaInstallContext.js';
 import { queryClient } from './lib/queryClient.js';
+
+const PullToRefresh = lazy(() =>
+  import('./components/PullToRefresh.js').then((m) => ({ default: m.PullToRefresh })),
+);
+const QuickTour = lazy(() =>
+  import('./components/QuickTour.js').then((m) => ({ default: m.QuickTour })),
+);
 
 const HomePage = lazy(() => import('./pages/HomePage.js').then((m) => ({ default: m.HomePage })));
 const DashboardPage = lazy(() =>
@@ -69,6 +76,9 @@ const VerifyEmailPage = lazy(() =>
 const ChangePasswordPage = lazy(() =>
   import('./pages/ChangePasswordPage.js').then((m) => ({ default: m.ChangePasswordPage })),
 );
+const PathsPage = lazy(() =>
+  import('./pages/PathsPage.js').then((m) => ({ default: m.PathsPage })),
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage.js').then((m) => ({ default: m.NotFoundPage })),
 );
@@ -76,11 +86,7 @@ const NotFoundPage = lazy(() =>
 function RootRoute() {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div style={{ padding: '1.5rem' }}>
-        <Skeleton rows={5} />
-      </div>
-    );
+    return <DoorLoader />;
   }
   if (user?.mustChangePassword) {
     return <Navigate to="/change-password" replace />;
@@ -95,18 +101,13 @@ export function App() {
         <AuthModalProvider>
           <PwaInstallProvider>
             <BrowserRouter>
-              <Suspense
-                fallback={
-                  <div style={{ padding: '1.5rem' }}>
-                    <Skeleton rows={5} />
-                  </div>
-                }
-              >
+              <Suspense fallback={<DoorLoader />}>
                 <Routes>
                   <Route element={<Layout />}>
                     {/* Public routes */}
                     <Route index element={<RootRoute />} />
                     <Route path="discover" element={<DiscoverPage />} />
+                    <Route path="paths" element={<PathsPage />} />
                     <Route path="workshops/:id" element={<WorkshopDetailPage />} />
                     <Route path="verify/:verificationId" element={<VerifyCertificatePage />} />
                     <Route path="login" element={<LoginPage />} />
@@ -194,6 +195,10 @@ export function App() {
                 </Routes>
               </Suspense>
               <AuthModal />
+              <Suspense fallback={null}>
+                <QuickTour />
+                <PullToRefresh />
+              </Suspense>
             </BrowserRouter>
           </PwaInstallProvider>
         </AuthModalProvider>

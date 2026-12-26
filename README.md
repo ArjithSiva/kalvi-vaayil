@@ -10,7 +10,7 @@ apps/
   web/                 React 19 + Vite + TypeScript strict (PWA, Direction A: Olai)
 packages/
   contracts/           Shared Zod schemas -> TypeScript types -> OpenAPI 3.1
-  i18n/                English & Tamil locales (868 leaf keys) + CI parity checker
+  i18n/                English & Tamil locales (1017 leaf keys) + CI parity checker
   config/              Shared tsconfig & ESLint presets
 design/                Approved Olai tokens & HTML mockups
 docs/                  Architecture, scaling, EduMind comparison, port-map, ADRs
@@ -48,19 +48,31 @@ legacy/                Read-only v1 reference (git tag: v1-aurex)
    pnpm --filter @kalvi/api dev:worker   # optional; in production the API runs the worker inline
    ```
 
+## Features added in this round
+
+- **Installed app only** (the mobile website is unchanged): no pinch zoom, long-press menus or browser pull-to-refresh; a themed pull-to-reload; fewer Chrome autofill bars outside the login form.
+- **Update app** button (More menu and Settings): removes the service worker and caches, then reloads the newest build. Sign-in is kept.
+- Show-password button, quick tour, text size and reduce motion, profile photo, email change, signed-in devices.
+- New app icon (the "Vaayil" doorway) and door-opening loader.
+- Admin tabs: overview (today), system health, AI models, storage, settings, reports.
+- AI limits per day (IST): 200 for real accounts, 20 for demo accounts (`@kalvivaayil.local`), editable in Admin → Settings.
+- Organizers: lessons, several quizzes, assignments, manual attendance, certificate revoke, per-workshop Q&A board.
+
+> **Storage cleanup deletes files.** With Cloudinary configured, the API deletes files older than 30 days under `workshops/` and `avatars/` (course materials, submissions, photos). It first runs about 5 minutes after boot, then once a day. Set `STORAGE_AUTO_CLEANUP=false` to run it only by hand from Admin → Storage.
+
 ## Web Routes
 
 - **Public:** `/` (HomePage for guests, Dashboard for signed-in users), `/discover`, `/workshops/:id`, `/verify/:verificationId`, `/p/:username`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`
 - **Not found:** any other path renders a localized 404 page.
-- **Authenticated:** `/tutor`, `/community`, `/certificates`, `/notifications`, `/gatepass/:workshopId`, `/settings`, `/change-password`
+- **Authenticated:** `/paths`, `/tutor`, `/community`, `/certificates`, `/notifications`, `/gatepass/:workshopId`, `/settings`, `/change-password`
 - **Role-gated:** `/organizer` (`organizer` / `admin`), `/admin` (`admin`)
 
 ## Quality Gates
 
-- `pnpm i18n:check` — verifies `en.json` and `ta.json` have identical keys, non-empty values, and matching `{{variables}}` (**868 leaf keys**).
+- `pnpm i18n:check` — verifies `en.json` and `ta.json` have identical keys, non-empty values, and matching `{{variables}}` (**1017 leaf keys**).
 - `pnpm lint` — ESLint across all workspaces.
 - `pnpm typecheck` — TypeScript strict check across all workspaces (after building shared packages).
-- `pnpm test` — Vitest unit, integration, and 64-prompt bilingual AI guardrails eval suite (`76` tests: 4 contracts, 56 API, 16 web).
+- `pnpm test` — Vitest unit, integration, and 64-prompt bilingual AI guardrails eval suite (`91` tests: 4 contracts, 68 API, 19 web).
 - `pnpm format:check` — Prettier across all workspaces.
 - `pnpm build` — production build for packages and apps (`pnpm build:web` builds only the web app and the packages it needs, as Vercel does).
 
@@ -75,12 +87,14 @@ legacy/                Read-only v1 reference (git tag: v1-aurex)
 - `/api/v1/registrations/*` — atomic registration, waitlist auto-promotion preserving mode, roster.
 - `/api/v1/attendance/*` — manual attendance, 30s rotating HMAC QR, presence challenge/confirm.
 - `/api/v1/gatepass/*` — HMAC-signed gate pass (QR) issue & scan-to-attendance; a pass is reusable across a multi-session workshop and checks the learner into the session running now, once per session.
-- `/api/v1/learning/*` — resources (Cloudinary signed direct uploads + text-extraction job), assignments, learner submissions (`GET .../my-submission`, `POST .../upload-ticket`, `409 ALREADY_GRADED` after grading), grading.
+- `/api/v1/learning/*` — resources (Cloudinary signed direct uploads + text-extraction job), assignments (create, edit, delete), learner submissions (`GET .../my-submission`, `POST .../upload-ticket`, `409 ALREADY_GRADED` after grading), grading.
 - `/api/v1/engagement/*` — announcements, in-app notifications, atomic feedback ratings (confirmed-registration gated, `GET .../feedback/me`, public `GET .../feedback/summary`).
-- `/api/v1/certificates/*` — server-graded quizzes (`GET .../quiz/manage` for owners/admins; participant `GET .../quiz` omits answers), idempotent issuance (`KV-YYYY-NNNNNN`), on-demand bilingual PDF (`GET /:id/pdf`, Noto Sans Tamil + verify QR), rate-limited HMAC public verify API, revocation.
-- `/api/v1/ai/*` — live model catalog, education-only AI Tutor, strictly grounded workshop chat (Groq + Gemini failover).
+- `/api/v1/certificates/*` — server-graded quizzes (`GET .../quiz/manage` for owners/admins; participant `GET .../quiz` omits answers), idempotent issuance (`KV-YYYY-NNNNNN`), on-demand bilingual PDF (`GET /:id/pdf`, Noto Sans Tamil + verify QR), rate-limited HMAC public verify API, revocation, `GET .../workshops/:id/issued` for organizers. A workshop can have several quizzes (`/workshops/:id/quizzes`, `/quizzes/:quizId`); a certificate needs every one passed.
+- `/api/v1/ai/*` — live model catalog, education-only AI Tutor, strictly grounded workshop chat (Groq + Gemini failover), `GET /quota`, admin `GET /registry` and `POST /models/probe`.
 - `/api/v1/language/*` — Bhashini EN↔TA translation, TTS read-aloud, and ASR voice input (3-step live ULCA pipeline discovery, cached in `KeyValuePort`, graceful `503` when unconfigured).
-- `/api/v1/community/*` — posts, replies, helpful reactions, accept answer, moderation reports.
+- `/api/v1/community/*` — posts, replies, helpful reactions, accept answer, pin, delete, moderation reports. `GET /boards` lists the general board and one Q&A board per workshop (members only).
+- `/api/v1/courses/*` — modules and lessons per workshop, lesson progress, continue learning, learning paths.
+- `/api/v1/system/*` — admin-only system health, today's counts, 30-day storage cleanup (with dry run).
 - `/api/v1/recommendations` — explainable rule-based workshop recommendations.
 - `/api/v1/admin/*` — stats, organizer approvals, AI & global settings, reports, audit log.
 

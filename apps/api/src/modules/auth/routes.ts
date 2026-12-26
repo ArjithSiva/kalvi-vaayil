@@ -256,6 +256,15 @@ export function createAuthRouter(authService: AuthService, keyValue: KeyValuePor
     },
   );
 
+  router.put('/avatar', requireAuth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const publicId = String(req.body?.publicId ?? '');
+      res.status(200).json(await authService.setAvatar(req.actor!.userId, publicId));
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/export', requireAuth, async (req: AuthenticatedRequest, res, next) => {
     try {
       const data = await authService.exportMyData(req.actor!.userId);

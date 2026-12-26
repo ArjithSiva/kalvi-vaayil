@@ -72,7 +72,7 @@ function AssignmentItem({ assignment }: { assignment: AssignmentRow }) {
       if (file) {
         const ticket = await apiFetch<UploadTicket>(
           `/api/v1/learning/assignments/${assignment._id}/upload-ticket`,
-          { method: 'POST' },
+          { method: 'POST', body: JSON.stringify({ fileName: file.name }) },
         );
         const formData = new FormData();
         for (const [key, value] of Object.entries(ticket.fields)) {

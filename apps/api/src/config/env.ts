@@ -44,6 +44,8 @@ const EnvSchema = z
     CLOUDINARY_CLOUD_NAME: z.string().optional().or(z.literal('')),
     CLOUDINARY_API_KEY: z.string().optional().or(z.literal('')),
     CLOUDINARY_API_SECRET: z.string().optional().or(z.literal('')),
+    /** Opt-in daily removal of unreferenced (orphaned) files. Must be "true" to enable the schedule. */
+    STORAGE_AUTO_CLEANUP: z.enum(['true', 'false']).default('false'),
 
     MAIL_PROVIDER: z.enum(['resend', 'brevo', '']).default(''),
     MAIL_API_KEY: z.string().optional().or(z.literal('')),

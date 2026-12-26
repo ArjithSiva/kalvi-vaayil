@@ -4,6 +4,11 @@ import './styles/tokens.css';
 import './styles/global.css';
 import './i18n.js';
 import { App } from './App.js';
+import { applyAccessibility } from './lib/accessibility.js';
+import { setupInstalledApp } from './lib/pwaNative.js';
+
+applyAccessibility();
+setupInstalledApp();
 
 // Ported from EduMind AI: single guarded reload on stale-chunk preload error after a new deploy
 window.addEventListener('vite:preloadError', () => {

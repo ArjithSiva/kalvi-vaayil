@@ -71,7 +71,7 @@ export function ResourceManagerPanel({ workshopId }: { workshopId: string }) {
       if (type !== 'link' && file) {
         const ticket = await apiFetch<UploadTicket>(
           `/api/v1/learning/workshops/${workshopId}/resources/upload-ticket`,
-          { method: 'POST' },
+          { method: 'POST', body: JSON.stringify({ fileName: file.name }) },
         );
 
         const formData = new FormData();

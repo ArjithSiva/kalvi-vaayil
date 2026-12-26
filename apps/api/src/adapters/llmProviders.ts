@@ -7,7 +7,25 @@ import {
 } from '../ports/llm.js';
 
 const NON_CHAT_RE =
-  /(whisper|tts|audio|speech|embed|guard|moderation|vision-only|image|video|rerank)/i;
+  /(whisper|tts|audio|speech|embed|guard|moderation|vision-only|image|video|rerank|imagen|veo|lyria|robotics|computer-use|transcribe|live|omni|deep-research|aqa|orpheus)/i;
+
+const LIST_TIMEOUT_MS = 10_000;
+const GENERATE_TIMEOUT_MS = 25_000;
+/** Thinking models spend output tokens before answering, so give them room. */
+const MIN_GEMINI_OUTPUT_TOKENS = 2048;
+
+async function timedFetch(url: string | URL, init: RequestInit, ms: number): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(ms) });
+  } catch (err) {
+    const timedOut = err instanceof Error && /Timeout|Abort/i.test(err.name);
+    throw new LlmError(
+      0,
+      timedOut ? 'TIMEOUT' : 'SERVER_ERROR',
+      timedOut ? 'The AI provider timed out' : 'Could not reach the AI provider',
+    );
+  }
+}
 
 function classifyHttpError(
   status: number,
@@ -23,11 +41,17 @@ function classifyHttpError(
       Number.isFinite(retryAfter) ? retryAfter : 60,
     );
   }
-  if (status === 404 || /decommission|model.*not.*found/i.test(body)) {
+  if (
+    status === 404 ||
+    /decommission|model.*not.*found|model.*(not|no longer).*(support|available)/i.test(body)
+  ) {
     return new LlmError(status, 'MODEL_NOT_FOUND', body || 'Model not found');
   }
   if (status === 413 || /context.*length|too.*many.*tokens/i.test(body)) {
     return new LlmError(status, 'CONTEXT_OVERFLOW', body || 'Context overflow');
+  }
+  if (status === 401 || status === 403 || /api[ _-]?key/i.test(body)) {
+    return new LlmError(status, 'AUTH_ERROR', body || 'API key rejected');
   }
   if (status >= 400 && status < 500) {
     return new LlmError(status, 'CONTENT_ERROR', body || 'Request rejected');
@@ -44,9 +68,11 @@ export class GroqProvider implements LlmProviderPort {
   ) {}
 
   async listModels(): Promise<LlmModelInfo[]> {
-    const res = await fetch(`${this.baseUrl}/models`, {
-      headers: { Authorization: `Bearer ${this.apiKey}` },
-    });
+    const res = await timedFetch(
+      `${this.baseUrl}/models`,
+      { headers: { Authorization: `Bearer ${this.apiKey}` } },
+      LIST_TIMEOUT_MS,
+    );
     if (!res.ok) {
       throw classifyHttpError(res.status, await res.text(), res.headers.get('retry-after'));
     }
@@ -65,28 +91,36 @@ export class GroqProvider implements LlmProviderPort {
   }
 
   async generate(request: LlmGenerateRequest): Promise<LlmGenerateResponse> {
-    const res = await fetch(`${this.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json',
+    const res = await timedFetch(
+      `${this.baseUrl}/chat/completions`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: request.model,
+          messages: request.messages,
+          temperature: request.temperature ?? 0.2,
+          max_tokens: request.maxTokens ?? 1024,
+        }),
+        signal: request.signal,
       },
-      body: JSON.stringify({
-        model: request.model,
-        messages: request.messages,
-        temperature: request.temperature ?? 0.2,
-        max_tokens: request.maxTokens ?? 1024,
-      }),
-      signal: request.signal,
-    });
+      GENERATE_TIMEOUT_MS,
+    );
     if (!res.ok) {
       throw classifyHttpError(res.status, await res.text(), res.headers.get('retry-after'));
     }
     const json = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
+    const content = json.choices?.[0]?.message?.content ?? '';
+    if (!content.trim()) {
+      throw new LlmError(502, 'EMPTY_RESPONSE', 'The model returned an empty reply');
+    }
     return {
-      text: json.choices?.[0]?.message?.content ?? '',
+      text: content,
       model: request.model,
       provider: 'groq',
     };
@@ -107,11 +141,14 @@ export class GeminiProvider implements LlmProviderPort {
 
     do {
       const url = new URL(`${this.baseUrl}/models`);
-      url.searchParams.set('key', this.apiKey);
       url.searchParams.set('pageSize', '100');
       if (pageToken) url.searchParams.set('pageToken', pageToken);
 
-      const res = await fetch(url);
+      const res = await timedFetch(
+        url,
+        { headers: { 'x-goog-api-key': this.apiKey } },
+        LIST_TIMEOUT_MS,
+      );
       if (!res.ok) {
         throw classifyHttpError(res.status, await res.text(), res.headers.get('retry-after'));
       }
@@ -153,20 +190,25 @@ export class GeminiProvider implements LlmProviderPort {
         parts: [{ text: m.content }],
       }));
 
-    const url = `${this.baseUrl}/models/${encodeURIComponent(request.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...(systemMsg ? { systemInstruction: { parts: [{ text: systemMsg }] } } : {}),
-        contents,
-        generationConfig: {
-          temperature: request.temperature ?? 0.2,
-          maxOutputTokens: request.maxTokens ?? 1024,
-        },
-      }),
-      signal: request.signal,
-    });
+    const url = `${this.baseUrl}/models/${encodeURIComponent(request.model)}:generateContent`;
+    const res = await timedFetch(
+      url,
+      {
+        method: 'POST',
+        // Header, not ?key=, so the key never appears in proxy or access logs.
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
+        body: JSON.stringify({
+          ...(systemMsg ? { systemInstruction: { parts: [{ text: systemMsg }] } } : {}),
+          contents,
+          generationConfig: {
+            temperature: request.temperature ?? 0.2,
+            maxOutputTokens: Math.max(request.maxTokens ?? 1024, MIN_GEMINI_OUTPUT_TOKENS),
+          },
+        }),
+        signal: request.signal,
+      },
+      GENERATE_TIMEOUT_MS,
+    );
     if (!res.ok) {
       throw classifyHttpError(res.status, await res.text(), res.headers.get('retry-after'));
     }
@@ -174,6 +216,9 @@ export class GeminiProvider implements LlmProviderPort {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+    if (!text.trim()) {
+      throw new LlmError(502, 'EMPTY_RESPONSE', 'The model returned an empty reply');
+    }
     return { text, model: request.model, provider: 'gemini' };
   }
 }

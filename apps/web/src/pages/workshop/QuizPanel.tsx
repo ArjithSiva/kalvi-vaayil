@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ApiError, apiFetch } from '../../lib/api.js';
+import { apiFetch } from '../../lib/api.js';
 
 interface QuizView {
+  id: string;
   title: string;
   passingScore: number;
   maxAttempts: number;
   questions: Array<{ question: string; options: string[]; points: number }>;
+  attemptsUsed?: number;
+  bestScore?: number | null;
+  passed?: boolean;
 }
 
 interface QuizResult {
@@ -18,43 +22,68 @@ interface QuizResult {
 
 export function QuizPanel({ workshopId }: { workshopId: string }) {
   const { t } = useTranslation();
+  const list = useQuery({
+    queryKey: ['quizzes', workshopId],
+    queryFn: () =>
+      apiFetch<{ canManage: boolean; items: QuizView[] }>(
+        `/api/v1/certificates/workshops/${workshopId}/quizzes`,
+      ),
+    retry: false,
+  });
+  // Visitors who have not registered get a 403 and simply see no quiz section.
+  if (!list.data) return null;
+  return (
+    <>
+      {list.data.items.length === 0 ? (
+        <section>
+          <h2>{t('quiz.title')}</h2>
+          <p className="kv-muted">{t('quiz.none')}</p>
+        </section>
+      ) : (
+        list.data.items.map((quiz) => (
+          <QuizCard
+            key={quiz.id}
+            workshopId={workshopId}
+            quiz={quiz}
+            preview={list.data.canManage}
+          />
+        ))
+      )}
+    </>
+  );
+}
+
+function QuizCard({
+  workshopId,
+  quiz,
+  preview,
+}: {
+  workshopId: string;
+  quiz: QuizView;
+  preview: boolean;
+}) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [result, setResult] = useState<QuizResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const quiz = useQuery({
-    queryKey: ['quiz', workshopId],
-    queryFn: () => apiFetch<QuizView>(`/api/v1/certificates/workshops/${workshopId}/quiz`),
-    retry: false,
-  });
-
   const submit = useMutation({
-    mutationFn: (list: number[]) =>
-      apiFetch<QuizResult>(`/api/v1/certificates/workshops/${workshopId}/quiz/submit`, {
+    mutationFn: (values: number[]) =>
+      apiFetch<QuizResult>(`/api/v1/certificates/quizzes/${quiz.id}/submit`, {
         method: 'POST',
-        body: JSON.stringify({ answers: list }),
+        body: JSON.stringify({ answers: values }),
       }),
     onSuccess: (res) => {
       setResult(res);
       setError(null);
       void qc.invalidateQueries({ queryKey: ['certificates', 'me'] });
+      void qc.invalidateQueries({ queryKey: ['quizzes', workshopId] });
     },
     onError: (err) => setError(err instanceof Error ? err.message : t('common.error')),
   });
 
-  if (quiz.isLoading) return null;
-  if (quiz.error instanceof ApiError && quiz.error.status === 404) {
-    return (
-      <section>
-        <h2>{t('quiz.title')}</h2>
-        <p className="kv-muted">{t('quiz.none')}</p>
-      </section>
-    );
-  }
-  if (!quiz.data) return null;
-
-  const { questions } = quiz.data;
+  const { questions } = quiz;
   const allAnswered = questions.every((_, i) => answers[i] !== undefined);
 
   const onSubmit = () => {
@@ -67,10 +96,11 @@ export function QuizPanel({ workshopId }: { workshopId: string }) {
 
   return (
     <section>
-      <h2>{quiz.data.title || t('quiz.title')}</h2>
+      <h2>{quiz.title || t('quiz.title')}</h2>
       <p className="kv-muted">
-        {t('quiz.passMark', { score: quiz.data.passingScore })} ·{' '}
-        {t('quiz.attempts', { count: quiz.data.maxAttempts })}
+        {t('quiz.passMark', { score: quiz.passingScore })} ·{' '}
+        {t('quiz.attempts', { count: quiz.maxAttempts })}
+        {quiz.bestScore != null && ` · ${t('quiz.best', { score: quiz.bestScore })}`}
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         {questions.map((q, qi) => (
@@ -94,7 +124,7 @@ export function QuizPanel({ workshopId }: { workshopId: string }) {
               >
                 <input
                   type="radio"
-                  name={`q-${qi}`}
+                  name={`q-${quiz.id}-${qi}`}
                   checked={answers[qi] === oi}
                   onChange={() => setAnswers((prev) => ({ ...prev, [qi]: oi }))}
                 />
@@ -108,7 +138,7 @@ export function QuizPanel({ workshopId }: { workshopId: string }) {
         type="button"
         className="kv-btn kv-btn-primary"
         style={{ marginTop: '1rem' }}
-        disabled={submit.isPending}
+        disabled={submit.isPending || preview}
         onClick={onSubmit}
       >
         {t('quiz.submit')}

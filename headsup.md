@@ -33,7 +33,18 @@
 - **Portfolio:** private by default (`portfolioPublic`); learners opt in from Settings.
 - **Certificates:** PDFs are rendered on demand (`pdf-lib` + `@fontsource/noto-sans-tamil`, needs `regenerator-runtime`); the worker does not pre-render.
 
+## Decisions (2026-12 feature round)
+- Installed-app restrictions apply only in standalone mode; the mobile website keeps zoom, long press, refresh and autofill. Login keeps autofill.
+- Icon: doorway ("Vaayil"). Loader: door opening.
+- Storage auto-cleanup is strictly opt-in (`STORAGE_AUTO_CLEANUP=true`) and orphan-only by default: it only deletes unreferenced Cloudinary files under `workshops/` or `avatars/` and never deletes active materials, submissions, or avatars. Full 30-day purge requires an explicit admin-only manual call (`mode: "expired"`).
+- AI daily limits: 200 real, 20 demo (admin-editable).
+- Coursera-like scope: modules, lessons, progress, continue learning, learning paths. No video lessons, ratings or categories.
+
 ## Known Gaps / Next
+- LiveKit keys are set in the environment but unused. Options offered: (A) live classes with auto attendance, (B) live class only, (C) phase 2. Waiting for a choice.
+- Presence-challenge has API routes but no screen.
+- Chrome's keyboard autofill bar fix needs checking on a real Android phone.
+- AI provider calls and Cloudinary deletion are not verified against the real services (no keys in the build workspace).
 - `zod` 3.x advisory (`GHSA-mrhx-c7xc-m3w5`, oversized input memory use) is mitigated by the 100 kb body limit and `.max()` bounds; `zod` 4 migration is deferred to a dedicated branch.
 - Compose `redis` service is under `profiles: [scale]` for Phase 10 multi-instance scaling (the API currently uses Upstash REST).
 
@@ -45,6 +56,7 @@
 - `legacy/server/src/models/Announcement.js` vs `Workshop.announcements`: duplicate announcement storage.
 
 ## Change Log
+- `2026-12-26` [Feature round] Installed-app behaviour, update button, accessibility, quick tour, new icon and loader, AI model discovery/limits/failover fixes, admin health/models/storage/settings/reports, 30-day cleanup, community Q&A boards, multiple quizzes, lessons and learning paths, assignment edit/delete, manual attendance, certificate revoke, double-folder upload fix, text extraction for PDF/DOCX.
 - `2026-12-20` [PWA Install UI + Bhashini Live Discovery] Added Olai raster PNG icons (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`), `PwaInstallProvider` / `usePwaInstall` with standalone & iOS Safari detection, lazy `IosInstallDialog`, and auto-hiding Install CTAs in `HomePage` hero, signed-in `.kv-bottom-nav`, and guest mobile `.kv-floating-controls`. Added optional `BHASHINI_USER_ID`/`BHASHINI_API_KEY`/`BHASHINI_PIPELINE_ID` (zero hardcoded pipeline/service IDs), `BhashiniPort`, `UlcaBhashiniAdapter` (3-step live ULCA discovery → raw Dhruva auth header → `KeyValuePort` cache + failover), `DisabledBhashiniAdapter` (`503`), `/api/v1/language/{status,translate,tts,asr}` (with scoped `1mb` JSON parser on `/asr`), `TranslateToggle` on workshop description/announcements/community posts, TTS/ASR on `TutorPage` (lazy-loaded 16 kHz WAV recorder), 18 flat EN/TA i18n keys (868 total), and unit/integration tests.
 - `2026-12-20` [Docker Fix] Copied `packages/contracts/node_modules` into `docker/Dockerfile.api` `runner` stage so `zod` and `@asteasolutions/zod-to-openapi` resolve at runtime (fixed `ERR_MODULE_NOT_FOUND` on Render boot); verified all workspace runtime deps (`@kalvi/i18n` has none, `@fontsource/noto-sans-tamil` resolved via `apps/api/node_modules` → `/app/node_modules/.pnpm`).
 - `2026-12-19` [Audit, Security, Cleanup & Perf] Enforced server-side `mustChangePassword` (strict method+path allowlist + fail-closed deleted-user 401); rejected `..`/`\\`/percent-encoded traversal in `assertOwnFile`; blocked `upload-ticket` after grading (`409`) and removed phantom `upsert` on `/grade` (`404`); required `deletedAt: null` + confirmed registration on `/evaluate`; rate-limited public `/certificates/verify/:id`; split `@kalvi/contracts/openapi` subpath so `apps/web` drops OpenAPI/zod-to-openapi from its bundle; converted `feedback/summary` to MongoDB `aggregate()`; added 7 compound indexes and safe `.lean()` reads; replaced 6 `as never` casts with `Types.ObjectId`; moved Compose `redis` to `profiles: [scale]`; upgraded `vitest` 3 → 4 (clearing all 5 dev advisories); updated docs and `.env.example`.
@@ -82,3 +94,7 @@
 - `docker/{Dockerfile.api,compose.yml}`
 - `docs/{port-map.md,adr/0001-stack-and-monorepo.md,adr/0002-modular-monolith-and-ports.md,adr/0003-mongodb-and-multi-tenancy.md,adr/0004-auth-and-sessions.md}`
 - `README.md`, `headsup.md`, `deployment.md`
+
+## Files added in the feature round
+- API: `modules/ai/quota.ts`, `modules/courses/`, `modules/system/`, `modules/resources/extractText.ts`, `tests/features.test.ts`
+- Web: `components/{AccountExtras,ContinueLearning,DoorLoader,PasswordInput,PullToRefresh,QuickTour,UpdateAppButton}.tsx`, `lib/{accessibility,pwaNative}.ts`, `pages/{AdminPanels,PathsPage}.tsx`, `pages/workshop/LessonsPanel.tsx`, `public/*-v2.*`

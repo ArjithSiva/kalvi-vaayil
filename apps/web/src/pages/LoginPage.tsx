@@ -5,6 +5,7 @@ import type { AuthResponse } from '@kalvi/contracts';
 import { AnimatedContent } from '../components/AnimatedContent.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/authContext.js';
+import { PasswordInput } from '../components/PasswordInput.js';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -44,6 +45,7 @@ export function LoginPage() {
           </Link>
         </div>
         <form
+          data-autofill="allow"
           onSubmit={onSubmit}
           style={{
             background: 'var(--kv-surface)',
@@ -90,10 +92,10 @@ export function LoginPage() {
             >
               {t('auth.password')}
             </label>
-            <input
+            <PasswordInput
+              allowAutofill
               id="password"
               className="kv-input"
-              type="password"
               autoComplete="current-password"
               required
               value={password}

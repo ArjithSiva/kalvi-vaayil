@@ -5,6 +5,7 @@ import type { AuthResponse } from '@kalvi/contracts';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/authContext.js';
 import { useAuthModal } from '../lib/authModalContext.js';
+import { PasswordInput } from './PasswordInput.js';
 
 export function AuthModal() {
   const { t, i18n } = useTranslation();
@@ -162,6 +163,7 @@ export function AuthModal() {
         )}
 
         <form
+          data-autofill={tab === 'login' ? 'allow' : undefined}
           onSubmit={onSubmit}
           style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
         >
@@ -209,10 +211,10 @@ export function AuthModal() {
             >
               {t('auth.password')}
             </label>
-            <input
+            <PasswordInput
+              allowAutofill={tab === 'login'}
               id="modal-password"
               className="kv-input"
-              type="password"
               minLength={tab === 'register' ? 8 : 1}
               autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
               required

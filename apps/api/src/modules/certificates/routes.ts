@@ -35,6 +35,96 @@ const RevokeSchema = z.object({
   reason: z.string().trim().min(3).max(400),
 });
 
+/** The oldest live quiz: what the original single-quiz endpoints act on. */
+const firstQuiz = (workshopId: string) =>
+  QuizModel.findOne({ workshopId, deletedAt: null }).sort({ createdAt: 1 });
+
+async function managedWorkshop(
+  workshopId: string,
+  actor: NonNullable<AuthenticatedRequest['actor']>,
+) {
+  const workshop = await WorkshopModel.findOne({ _id: workshopId, deletedAt: null });
+  if (!workshop) {
+    throw new AppError({ status: 404, code: 'WORKSHOP_NOT_FOUND', title: 'Workshop not found' });
+  }
+  if (actor.role !== 'admin' && workshop.organizerId.toString() !== actor.userId) {
+    throw new AppError({ status: 403, code: 'FORBIDDEN', title: 'Not your workshop' });
+  }
+  return workshop;
+}
+
+async function quizById(quizId: unknown) {
+  const quiz = await QuizModel.findOne({
+    _id: assertValidObjectId(String(quizId), 'quizId'),
+    deletedAt: null,
+  });
+  if (!quiz) throw new AppError({ status: 404, code: 'QUIZ_NOT_FOUND', title: 'Quiz not found' });
+  return quiz;
+}
+
+type Quiz = Awaited<ReturnType<typeof quizById>>;
+
+const summary = (quiz: Quiz) => ({
+  id: quiz._id.toString(),
+  title: quiz.title,
+  passingScore: quiz.passingScore,
+  maxAttempts: quiz.maxAttempts,
+});
+
+/** Never includes the correct answers. */
+const learnerView = (quiz: Quiz) => ({
+  ...summary(quiz),
+  questions: quiz.questions.map((q) => ({
+    question: q.question,
+    options: q.options,
+    points: q.points,
+  })),
+});
+
+const editorView = (quiz: Quiz) => ({
+  ...summary(quiz),
+  questions: quiz.questions.map((q) => ({
+    question: q.question,
+    options: q.options,
+    correctOption: q.correctOption,
+    explanation: q.explanation ?? '',
+    points: q.points,
+  })),
+});
+
+async function gradeAttempt(quiz: Quiz, userId: string, answers: number[]) {
+  const attempts = await QuizAttemptModel.countDocuments({ quizId: quiz._id, userId });
+  if (attempts >= quiz.maxAttempts) {
+    throw new AppError({
+      status: 429,
+      code: 'MAX_ATTEMPTS',
+      title: 'Maximum quiz attempts reached',
+    });
+  }
+  let earned = 0;
+  let total = 0;
+  quiz.questions.forEach((q, idx) => {
+    total += q.points;
+    if (answers[idx] === q.correctOption) earned += q.points;
+  });
+  const scorePercent = total > 0 ? Math.round((earned / total) * 100) : 0;
+  const passed = scorePercent >= quiz.passingScore;
+  const attempt = await QuizAttemptModel.create({
+    quizId: quiz._id,
+    workshopId: quiz.workshopId,
+    userId,
+    answers,
+    scorePercent,
+    passed,
+  });
+  return {
+    scorePercent,
+    passed,
+    attemptId: attempt._id.toString(),
+    attemptsRemaining: Math.max(0, quiz.maxAttempts - (attempts + 1)),
+  };
+}
+
 export function createCertificatesRouter(
   authService: AuthService,
   config: AppConfig,
@@ -114,7 +204,115 @@ export function createCertificatesRouter(
     }
   });
 
-  // Organizer creates/updates quiz (enforces ownership)
+  // All quizzes of a workshop. Managers get the answers for editing; learners get their progress.
+  router.get(
+    '/workshops/:workshopId/quizzes',
+    requireAuth,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const workshopId = assertValidObjectId(String(req.params.workshopId), 'workshopId');
+        const { isManager } = await requireWorkshopAccess(workshopId, req.actor!);
+        const quizzes = await QuizModel.find({ workshopId, deletedAt: null }).sort({
+          createdAt: 1,
+        });
+        if (isManager) {
+          res.json({ canManage: true, items: quizzes.map(editorView) });
+          return;
+        }
+        const attempts = await QuizAttemptModel.find({
+          workshopId,
+          userId: req.actor!.userId,
+        }).lean();
+        res.json({
+          canManage: false,
+          items: quizzes.map((quiz) => {
+            const mine = attempts.filter((a) => a.quizId.toString() === quiz._id.toString());
+            return {
+              ...learnerView(quiz),
+              attemptsUsed: mine.length,
+              bestScore: mine.length ? Math.max(...mine.map((a) => a.scorePercent)) : null,
+              passed: mine.some((a) => a.passed),
+            };
+          }),
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    '/workshops/:workshopId/quizzes',
+    requireAuth,
+    requirePolicy('workshop:manage'),
+    validateBody(CreateQuizSchema),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const workshopId = assertValidObjectId(String(req.params.workshopId), 'workshopId');
+        const workshop = await managedWorkshop(workshopId, req.actor!);
+        const quiz = await QuizModel.create({
+          ...req.body,
+          orgId: workshop.orgId,
+          workshopId: workshop._id,
+        });
+        res.status(201).json(editorView(quiz));
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.put(
+    '/quizzes/:quizId',
+    requireAuth,
+    requirePolicy('workshop:manage'),
+    validateBody(CreateQuizSchema),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const quiz = await quizById(req.params.quizId);
+        await managedWorkshop(quiz.workshopId.toString(), req.actor!);
+        quiz.set(req.body);
+        await quiz.save();
+        res.json(editorView(quiz));
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.delete(
+    '/quizzes/:quizId',
+    requireAuth,
+    requirePolicy('workshop:manage'),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const quiz = await quizById(req.params.quizId);
+        await managedWorkshop(quiz.workshopId.toString(), req.actor!);
+        quiz.deletedAt = new Date();
+        await quiz.save();
+        res.json({ status: 'deleted' });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    '/quizzes/:quizId/submit',
+    requireAuth,
+    validateBody(SubmitQuizSchema),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const quiz = await quizById(req.params.quizId);
+        await requireWorkshopAccess(quiz.workshopId.toString(), req.actor!);
+        res.status(201).json(await gradeAttempt(quiz, req.actor!.userId, req.body.answers));
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // Single-quiz endpoints, kept for existing clients: they act on the first quiz.
   router.put(
     '/workshops/:workshopId/quiz',
     requireAuth,
@@ -123,21 +321,12 @@ export function createCertificatesRouter(
     async (req: AuthenticatedRequest, res, next) => {
       try {
         const workshopId = assertValidObjectId(String(req.params.workshopId), 'workshopId');
-        const workshop = await WorkshopModel.findOne({ _id: workshopId, deletedAt: null });
-        if (!workshop)
-          throw new AppError({
-            status: 404,
-            code: 'WORKSHOP_NOT_FOUND',
-            title: 'Workshop not found',
-          });
-        if (req.actor!.role !== 'admin' && workshop.organizerId.toString() !== req.actor!.userId) {
-          throw new AppError({ status: 403, code: 'FORBIDDEN', title: 'Not your workshop' });
-        }
-        const quiz = await QuizModel.findOneAndUpdate(
-          { workshopId: workshop._id },
-          { $set: { ...req.body, orgId: workshop.orgId, workshopId: workshop._id } },
-          { upsert: true, returnDocument: 'after' },
-        );
+        const workshop = await managedWorkshop(workshopId, req.actor!);
+        const quiz =
+          (await firstQuiz(workshopId)) ??
+          new QuizModel({ orgId: workshop.orgId, workshopId: workshop._id });
+        quiz.set(req.body);
+        await quiz.save();
         res.json(quiz);
       } catch (err) {
         next(err);
@@ -145,8 +334,6 @@ export function createCertificatesRouter(
     },
   );
 
-  // Organizer fetches full quiz (including correctOption & explanation) for editing.
-  // Returns { quiz: null } when none exists yet so the builder initializes cleanly without a 404.
   router.get(
     '/workshops/:workshopId/quiz/manage',
     requireAuth,
@@ -154,43 +341,15 @@ export function createCertificatesRouter(
     async (req: AuthenticatedRequest, res, next) => {
       try {
         const workshopId = assertValidObjectId(String(req.params.workshopId), 'workshopId');
-        const workshop = await WorkshopModel.findOne({ _id: workshopId, deletedAt: null });
-        if (!workshop)
-          throw new AppError({
-            status: 404,
-            code: 'WORKSHOP_NOT_FOUND',
-            title: 'Workshop not found',
-          });
-        if (req.actor!.role !== 'admin' && workshop.organizerId.toString() !== req.actor!.userId) {
-          throw new AppError({ status: 403, code: 'FORBIDDEN', title: 'Not your workshop' });
-        }
-        const quiz = await QuizModel.findOne({ workshopId: workshop._id });
-        if (!quiz) {
-          res.json({ quiz: null });
-          return;
-        }
-        res.json({
-          quiz: {
-            id: quiz._id.toString(),
-            title: quiz.title,
-            passingScore: quiz.passingScore,
-            maxAttempts: quiz.maxAttempts,
-            questions: quiz.questions.map((q) => ({
-              question: q.question,
-              options: q.options,
-              correctOption: q.correctOption,
-              explanation: q.explanation ?? '',
-              points: q.points,
-            })),
-          },
-        });
+        await managedWorkshop(workshopId, req.actor!);
+        const quiz = await firstQuiz(workshopId);
+        res.json({ quiz: quiz ? editorView(quiz) : null });
       } catch (err) {
         next(err);
       }
     },
   );
 
-  // Participant fetches quiz WITHOUT correctOption
   router.get(
     '/workshops/:workshopId/quiz',
     requireAuth,
@@ -198,27 +357,16 @@ export function createCertificatesRouter(
       try {
         const workshopId = assertValidObjectId(String(req.params.workshopId), 'workshopId');
         await requireWorkshopAccess(workshopId, req.actor!);
-        const quiz = await QuizModel.findOne({ workshopId });
+        const quiz = await firstQuiz(workshopId);
         if (!quiz)
           throw new AppError({ status: 404, code: 'QUIZ_NOT_FOUND', title: 'Quiz not found' });
-        res.json({
-          id: quiz._id.toString(),
-          title: quiz.title,
-          passingScore: quiz.passingScore,
-          maxAttempts: quiz.maxAttempts,
-          questions: quiz.questions.map((q) => ({
-            question: q.question,
-            options: q.options,
-            points: q.points,
-          })),
-        });
+        res.json(learnerView(quiz));
       } catch (err) {
         next(err);
       }
     },
   );
 
-  // Server-graded quiz submission
   router.post(
     '/workshops/:workshopId/quiz/submit',
     requireAuth,
@@ -227,45 +375,10 @@ export function createCertificatesRouter(
       try {
         const workshopId = assertValidObjectId(String(req.params.workshopId), 'workshopId');
         await requireWorkshopAccess(workshopId, req.actor!);
-        const quiz = await QuizModel.findOne({ workshopId });
+        const quiz = await firstQuiz(workshopId);
         if (!quiz)
           throw new AppError({ status: 404, code: 'QUIZ_NOT_FOUND', title: 'Quiz not found' });
-
-        const attempts = await QuizAttemptModel.countDocuments({
-          quizId: quiz._id,
-          userId: req.actor!.userId,
-        });
-        if (attempts >= quiz.maxAttempts) {
-          throw new AppError({
-            status: 429,
-            code: 'MAX_ATTEMPTS',
-            title: 'Maximum quiz attempts reached',
-          });
-        }
-
-        let earned = 0;
-        let total = 0;
-        quiz.questions.forEach((q, idx) => {
-          total += q.points;
-          if (req.body.answers[idx] === q.correctOption) earned += q.points;
-        });
-        const scorePercent = total > 0 ? Math.round((earned / total) * 100) : 0;
-        const passed = scorePercent >= quiz.passingScore;
-
-        const attempt = await QuizAttemptModel.create({
-          quizId: quiz._id,
-          workshopId: quiz.workshopId,
-          userId: req.actor!.userId,
-          answers: req.body.answers,
-          scorePercent,
-          passed,
-        });
-        res.status(201).json({
-          scorePercent,
-          passed,
-          attemptId: attempt._id.toString(),
-          attemptsRemaining: Math.max(0, quiz.maxAttempts - (attempts + 1)),
-        });
+        res.status(201).json(await gradeAttempt(quiz, req.actor!.userId, req.body.answers));
       } catch (err) {
         next(err);
       }
@@ -293,14 +406,14 @@ export function createCertificatesRouter(
           return;
         }
 
-        const [workshop, registered, settings, totalSessions, presentSessions, quiz] =
+        const [workshop, registered, settings, totalSessions, presentSessions, quizzes] =
           await Promise.all([
             WorkshopModel.findOne({ _id: workshopId, deletedAt: null }).lean(),
             isConfirmedParticipant(userId, workshopId),
             AppSettingsModel.findById('global').lean(),
             SessionModel.countDocuments({ workshopId, deletedAt: null }),
             AttendanceModel.countDocuments({ workshopId, userId, status: 'present' }),
-            QuizModel.findOne({ workshopId }).lean(),
+            QuizModel.find({ workshopId, deletedAt: null }).lean(),
           ]);
         if (!workshop)
           throw new AppError({
@@ -319,22 +432,26 @@ export function createCertificatesRouter(
           totalSessions > 0 ? Math.round((presentSessions / totalSessions) * 100) : 0;
         const minPercent = settings?.minAttendancePercent ?? 80;
 
+        // Every quiz has to be passed; the certificate shows the average of the best scores.
         let quizPassed = true;
-        let bestQuizScore: number | null = null;
-        if (quiz) {
+        const bestScores: number[] = [];
+        for (const quiz of quizzes) {
           const best = await QuizAttemptModel.findOne({ quizId: quiz._id, userId }).sort({
             scorePercent: -1,
           });
-          bestQuizScore = best?.scorePercent ?? null;
-          quizPassed = Boolean(best?.passed);
+          if (best) bestScores.push(best.scorePercent);
+          if (!best?.passed) quizPassed = false;
         }
+        const bestQuizScore = bestScores.length
+          ? Math.round(bestScores.reduce((sum, n) => sum + n, 0) / bestScores.length)
+          : null;
 
         if (attendancePercent < minPercent || !quizPassed) {
           res.json({
             eligible: false,
             attendancePercent,
             minPercent,
-            quizRequired: Boolean(quiz),
+            quizRequired: quizzes.length > 0,
             quizPassed,
             quizScore: bestQuizScore,
           });
@@ -386,6 +503,36 @@ export function createCertificatesRouter(
 
         const sig = signVerificationId(verificationId, getSigningSecret(config));
         res.status(201).json({ eligible: true, status: 'issued', certificate, signature: sig });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // Certificates issued for a workshop, for its organizer (to review and revoke).
+  router.get(
+    '/workshops/:workshopId/issued',
+    requireAuth,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const workshopId = assertValidObjectId(String(req.params.workshopId), 'workshopId');
+        const { isManager } = await requireWorkshopAccess(workshopId, req.actor!);
+        if (!isManager) {
+          throw new AppError({ status: 403, code: 'FORBIDDEN', title: 'Not your workshop' });
+        }
+        const certs = await CertificateModel.find({ workshopId })
+          .populate('userId', 'name email')
+          .sort({ createdAt: -1 })
+          .limit(500)
+          .lean();
+        res.json({
+          items: certs.map((cert) => ({
+            id: String(cert._id),
+            certificateNumber: cert.certificateNumber,
+            name: (cert.userId as unknown as { name?: string } | null)?.name ?? '',
+            status: cert.status,
+          })),
+        });
       } catch (err) {
         next(err);
       }

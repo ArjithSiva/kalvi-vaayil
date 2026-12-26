@@ -5,6 +5,7 @@ import type { AuthTokens } from '@kalvi/contracts';
 import { AnimatedContent } from '../components/AnimatedContent.js';
 import { apiFetch, setTokens } from '../lib/api.js';
 import { useAuth } from '../lib/authContext.js';
+import { PasswordInput } from '../components/PasswordInput.js';
 
 export function ChangePasswordPage() {
   const { t } = useTranslation();
@@ -96,10 +97,9 @@ export function ChangePasswordPage() {
             >
               {t('password.change.current')}
             </label>
-            <input
+            <PasswordInput
               id="cp-current"
               className="kv-input"
-              type="password"
               autoComplete="current-password"
               required
               value={currentPassword}
@@ -114,10 +114,9 @@ export function ChangePasswordPage() {
             >
               {t('password.change.new')}
             </label>
-            <input
+            <PasswordInput
               id="cp-new"
               className="kv-input"
-              type="password"
               autoComplete="new-password"
               minLength={8}
               required
@@ -136,10 +135,9 @@ export function ChangePasswordPage() {
             >
               {t('password.change.confirm')}
             </label>
-            <input
+            <PasswordInput
               id="cp-confirm"
               className="kv-input"
-              type="password"
               autoComplete="new-password"
               minLength={8}
               required

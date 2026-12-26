@@ -11,7 +11,17 @@ import type { AuthService } from '../auth/service.js';
 import { RegistrationModel } from '../registrations/schema.js';
 import { ResourceModel } from '../resources/schema.js';
 import { WorkshopModel } from '../workshops/schema.js';
-import { listAvailableModels, refreshProviderCatalog } from './catalog.js';
+import {
+  AiModelModel,
+  ensureCatalog,
+  listAvailableModels,
+  probeModel,
+  rankModels,
+  recordModelOutcome,
+  refreshProviderCatalog,
+} from './catalog.js';
+import { recordService } from '../system/serviceStatus.js';
+import { consumeDailyQuota, getQuotaStatus } from './quota.js';
 import { AiFailoverOrchestrator, type FailoverTarget } from './failover.js';
 import {
   checkTutorEducationGate,
@@ -87,53 +97,31 @@ async function buildChain(
   ]);
   const primary: LlmProviderName = settings?.aiPrimaryProvider ?? 'groq';
   const secondary: LlmProviderName = primary === 'groq' ? 'gemini' : 'groq';
+  const ranked = rankModels(available);
 
   const chain: FailoverTarget[] = [];
-  if (selectedProvider && selectedModel) {
-    const allowed = available.find(
-      (m) => m.provider === selectedProvider && m.id === selectedModel,
-    );
-    if (allowed) {
-      chain.push({ provider: selectedProvider, model: selectedModel });
+  const add = (provider: LlmProviderName, model: string | undefined) => {
+    if (model && !chain.some((c) => c.provider === provider && c.model === model)) {
+      chain.push({ provider, model });
     }
-  }
-
-  const pickBest = (p: LlmProviderName, slotMap?: Record<string, string>) => {
-    const pinned = slotMap?.[p];
-    if (pinned && available.some((m) => m.provider === p && m.id === pinned)) {
-      return pinned;
-    }
-    return available.find((m) => m.provider === p)?.id;
   };
+  const has = (provider: LlmProviderName, id: string | undefined) =>
+    ranked.some((m) => m.provider === provider && m.id === id);
 
-  for (const [p, slot] of [
-    [primary, settings?.aiSmartModels],
-    [secondary, settings?.aiSmartModels],
-    [primary, settings?.aiFastModels],
-    [secondary, settings?.aiFastModels],
-  ] as Array<[LlmProviderName, Record<string, string> | undefined]>) {
-    const model = pickBest(p, slot);
-    if (model && !chain.some((c) => c.provider === p && c.model === model)) {
-      chain.push({ provider: p, model });
+  if (selectedProvider && selectedModel && has(selectedProvider, selectedModel)) {
+    add(selectedProvider, selectedModel);
+  }
+  const pinned = (provider: LlmProviderName, slot: Record<string, string> | undefined) =>
+    has(provider, slot?.[provider]) ? slot?.[provider] : undefined;
+  add(primary, pinned(primary, settings?.aiSmartModels));
+  add(secondary, pinned(secondary, settings?.aiSmartModels));
+  // Then up to three ranked candidates per provider, alternating providers.
+  for (let i = 0; i < 3; i++) {
+    for (const p of [primary, secondary]) {
+      add(p, ranked.filter((m) => m.provider === p)[i]?.id);
     }
   }
   return chain;
-}
-
-async function checkDailyQuota(kv: KeyValuePort, userId: string): Promise<void> {
-  const settings = await AppSettingsModel.findById('global');
-  const limit = settings?.aiDailyPerUserLimit ?? 40;
-  const day = new Date().toISOString().slice(0, 10);
-  const key = `ai:quota:${userId}:${day}`;
-  const used = await kv.incr(key, 86_400);
-  if (used > limit) {
-    throw new AppError({
-      status: 429,
-      code: 'AI_DAILY_QUOTA',
-      title: 'Daily AI limit reached',
-      message: `You have reached your daily limit of ${limit} AI messages.`,
-    });
-  }
 }
 
 export function createAiRouter(
@@ -144,14 +132,39 @@ export function createAiRouter(
   const router = Router();
   const requireAuth = createRequireAuth(authService);
   const providerMap = new Map(providers.map((p) => [p.name, p]));
-  const orchestrator = new AiFailoverOrchestrator(providers, kv, async (providerName) => {
-    const p = providerMap.get(providerName);
-    if (p) await refreshProviderCatalog(p);
-  });
+  const orchestrator = new AiFailoverOrchestrator(
+    providers,
+    kv,
+    async (providerName) => {
+      const p = providerMap.get(providerName);
+      if (p) await refreshProviderCatalog(p);
+    },
+    async (target, error) => {
+      await recordModelOutcome(target.provider, target.model, error);
+      await recordService(target.provider, error);
+    },
+  );
+
+  const generate: AiFailoverOrchestrator['generate'] = async (...args) => {
+    try {
+      return await orchestrator.generate(...args);
+    } catch {
+      throw new AppError({
+        status: 503,
+        code: 'AI_UNAVAILABLE',
+        title: 'AI service unavailable',
+        message: 'The AI providers did not answer. Please try again in a minute.',
+      });
+    }
+  };
 
   router.get('/models', async (_req, res, next) => {
     try {
-      const models = await listAvailableModels();
+      await ensureCatalog(providers);
+      const models = rankModels(await listAvailableModels()).map((m) => ({
+        ...m,
+        lastError: '',
+      }));
       res.setHeader('Cache-Control', 'public, max-age=60');
       res.json({
         items: models,
@@ -183,6 +196,69 @@ export function createAiRouter(
           }),
         );
         res.json({ results, items: await listAvailableModels() });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get('/quota', requireAuth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      res.json(await getQuotaStatus(kv, req.actor!.userId));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Admin registry: every known model including retired ones, with last error.
+  router.get('/registry', requireAuth, requirePolicy('admin:access'), async (_req, res, next) => {
+    try {
+      const items = await AiModelModel.find().sort({ provider: 1, available: -1, modelId: 1 });
+      res.json({ items, providers: providers.map((p) => p.name) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // "Find live inference": send a real request to the best candidates of each provider.
+  router.post(
+    '/models/probe',
+    requireAuth,
+    requirePolicy('admin:access'),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const parsed = z
+          .object({ provider: z.enum(['groq', 'gemini']).optional(), model: z.string().optional() })
+          .parse(req.body ?? {});
+        await ensureCatalog(providers);
+        const ranked = rankModels(await listAvailableModels());
+        const targets =
+          parsed.provider && parsed.model
+            ? ranked.filter((m) => m.provider === parsed.provider && m.id === parsed.model)
+            : providers.flatMap((p) => ranked.filter((m) => m.provider === p.name).slice(0, 6));
+        const results = await Promise.all(
+          targets.map(async (m) => ({
+            provider: m.provider,
+            model: m.id,
+            ...(await probeModel(providerMap.get(m.provider)!, m.id)),
+          })),
+        );
+        res.json({ results });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // Remove models the providers no longer list.
+  router.delete(
+    '/models/retired',
+    requireAuth,
+    requirePolicy('admin:access'),
+    async (_req, res, next) => {
+      try {
+        const out = await AiModelModel.deleteMany({ available: false });
+        res.json({ deleted: out.deletedCount });
       } catch (err) {
         next(err);
       }
@@ -256,7 +332,7 @@ export function createAiRouter(
           return;
         }
 
-        await checkDailyQuota(kv, req.actor!.userId);
+        await consumeDailyQuota(kv, req.actor!.userId);
 
         let conv = req.body.conversationId
           ? await AiConversationModel.findOne({
@@ -274,6 +350,7 @@ export function createAiRouter(
           });
         }
 
+        await ensureCatalog(providers);
         const chain = await buildChain(req.body.provider, req.body.model);
         if (chain.length === 0) {
           throw new AppError({
@@ -288,7 +365,7 @@ export function createAiRouter(
           ? 'Respond clearly in Tamil.'
           : 'Respond clearly in the user’s language (Tamil or English).';
         const history = conv.messages.slice(-10).map((m) => ({ role: m.role, content: m.content }));
-        const out = await orchestrator.generate(
+        const out = await generate(
           chain,
           [
             {
@@ -388,8 +465,9 @@ export function createAiRouter(
           return;
         }
 
-        await checkDailyQuota(kv, req.actor!.userId);
+        await consumeDailyQuota(kv, req.actor!.userId);
 
+        await ensureCatalog(providers);
         const chain = await buildChain(req.body.provider, req.body.model);
         if (chain.length === 0) {
           throw new AppError({
@@ -401,7 +479,7 @@ export function createAiRouter(
         }
 
         const contextBlock = (gate.relevantChunks ?? []).join('\n---\n');
-        const out = await orchestrator.generate(
+        const out = await generate(
           chain,
           [
             {

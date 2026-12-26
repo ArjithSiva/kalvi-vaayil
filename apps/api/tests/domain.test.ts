@@ -124,10 +124,10 @@ describe('Attendance, Presence, and Admin governance', () => {
     const settings = await request(app)
       .put('/api/v1/admin/settings')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ aiPrimaryProvider: 'gemini', aiDailyPerUserLimit: 60 });
+      .send({ aiPrimaryProvider: 'gemini', aiDailyRealLimit: 60 });
     expect(settings.status).toBe(200);
     expect(settings.body.aiPrimaryProvider).toBe('gemini');
-    expect(settings.body.aiDailyPerUserLimit).toBe(60);
+    expect(settings.body.aiDailyRealLimit).toBe(60);
 
     const audit = await request(app)
       .get('/api/v1/admin/audit')

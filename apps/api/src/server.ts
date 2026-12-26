@@ -10,7 +10,13 @@ import { createApp } from './app.js';
 import { loadConfig, shouldRunInlineWorker } from './config/env.js';
 import { connectMongo, disconnectMongo, pingMongo } from './db/mongo.js';
 import { createLogger } from './lib/logger.js';
+import { recordService, tracked } from './modules/system/serviceStatus.js';
+import {
+  shouldStartStorageCleanup,
+  startStorageCleanupSchedule,
+} from './modules/system/storageCleanup.js';
 import { AuthService } from './modules/auth/service.js';
+import { dropLegacyQuizIndex } from './modules/certificates/schema.js';
 import type { LlmProviderPort } from './ports/llm.js';
 import { startInlineWorker } from './worker.js';
 
@@ -85,6 +91,11 @@ async function main() {
   }
 
   await connectMongo(config, logger);
+  await dropLegacyQuizIndex();
+
+  // Record the outcome of real mail sends for the admin health panel.
+  const send = mailer.send.bind(mailer);
+  mailer.send = (message) => tracked('mail', () => send(message));
 
   const authService = new AuthService(config, mailer, storage, logger);
   const bootstrapped = await authService.bootstrapFirstAdmin();
@@ -105,8 +116,13 @@ async function main() {
   });
 
   const stopInlineWorker = shouldRunInlineWorker(config)
-    ? startInlineWorker({ mailer, logger })
+    ? startInlineWorker({ mailer, logger, storage })
     : undefined;
+
+  const stopCleanup = shouldStartStorageCleanup(config, storage instanceof CloudinaryStorageAdapter)
+    ? startStorageCleanupSchedule(storage, logger)
+    : undefined;
+  void recordService('server', null);
 
   const server = app.listen(config.PORT, () => {
     logger.info(
@@ -118,6 +134,7 @@ async function main() {
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Graceful shutdown initiated');
     stopInlineWorker?.();
+    stopCleanup?.();
     server.closeIdleConnections();
     server.close(async () => {
       await disconnectMongo();

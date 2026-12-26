@@ -5,6 +5,8 @@ import type { UserPublic } from '@kalvi/contracts';
 import { AnimatedContent } from '../components/AnimatedContent.js';
 import { apiFetch, saveCachedUser } from '../lib/api.js';
 import { useAuth } from '../lib/authContext.js';
+import { AccountExtras } from '../components/AccountExtras.js';
+import { PasswordInput } from '../components/PasswordInput.js';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -231,6 +233,10 @@ export function SettingsPage() {
 
         <hr className="stylus-rule" />
 
+        <AccountExtras />
+
+        <hr className="stylus-rule" />
+
         <section
           className="kv-hero-leaf"
           style={{ borderLeftColor: 'var(--kv-mark)', marginTop: '0.5rem' }}
@@ -286,10 +292,9 @@ export function SettingsPage() {
               >
                 {t('settings.delete.passwordLabel')}
               </label>
-              <input
+              <PasswordInput
                 id="del-password"
                 className="kv-input"
-                type="password"
                 autoComplete="current-password"
                 required
                 value={deletePassword}

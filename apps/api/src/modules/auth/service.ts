@@ -114,7 +114,9 @@ export class AuthService {
         twitter: user.socialLinks?.twitter ?? '',
         website: user.socialLinks?.website ?? '',
       },
-      avatarUrl: user.avatarPublicId ? this.storage.getPublicUrl(user.avatarPublicId) : null,
+      avatarUrl: user.avatarPublicId
+        ? this.storage.getPublicUrl(user.avatarPublicId, 'image')
+        : null,
       language: user.language,
       darkMode: user.darkMode,
       createdAt: user.createdAt.toISOString(),
@@ -611,6 +613,15 @@ export class AuthService {
       resourceType: 'image',
       maxBytes: 2 * 1024 * 1024,
     });
+  }
+
+  async setAvatar(userId: string, publicId: string) {
+    // Only a file uploaded through this user's own ticket can become their photo.
+    if (!publicId.startsWith(`avatars/${userId}-`)) {
+      throw new AppError({ status: 400, code: 'INVALID_AVATAR', title: 'Invalid photo' });
+    }
+    await UserModel.updateOne({ _id: userId, deletedAt: null }, { avatarPublicId: publicId });
+    return this.getMe(userId);
   }
 
   async exportMyData(userId: string) {

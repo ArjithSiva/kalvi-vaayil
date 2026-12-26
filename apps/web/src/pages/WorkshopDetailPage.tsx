@@ -12,6 +12,7 @@ import { AssignmentsLearnerPanel } from './workshop/AssignmentsLearnerPanel.js';
 import { AttendancePanel } from './workshop/AttendancePanel.js';
 import { CertificatePanel } from './workshop/CertificatePanel.js';
 import { FeedbackPanel } from './workshop/FeedbackPanel.js';
+import { LessonsPanel } from './workshop/LessonsPanel.js';
 import { MaterialsPanel } from './workshop/MaterialsPanel.js';
 import { OrganizerToolsPanel } from './workshop/OrganizerToolsPanel.js';
 import { QuizPanel } from './workshop/QuizPanel.js';
@@ -310,7 +311,18 @@ export function WorkshopDetailPage() {
         {isMember ? (
           <>
             {isConfirmed && sessions.length > 0 && <AttendancePanel workshopId={workshop._id} />}
+            {isMember && <LessonsPanel workshopId={workshop._id} />}
             <MaterialsPanel workshopId={workshop._id} />
+            {isMember && (
+              <p>
+                <Link
+                  to={`/community?workshop=${workshop._id}`}
+                  className="kv-btn kv-btn-secondary"
+                >
+                  {t('community.workshopBoard')}
+                </Link>
+              </p>
+            )}
             {isConfirmed && <AssignmentsLearnerPanel workshopId={workshop._id} />}
             <QuizPanel workshopId={workshop._id} />
             {isConfirmed && <CertificatePanel workshopId={workshop._id} />}

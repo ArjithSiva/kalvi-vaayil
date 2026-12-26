@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import {
   CreateAssignmentSchema,
+  UpdateAssignmentSchema,
   CreateResourceSchema,
   GradeAssignmentSchema,
   SubmitAssignmentSchema,
@@ -25,6 +27,13 @@ async function assertOwner(workshopId: string, actor: NonNullable<AuthenticatedR
     throw new AppError({ status: 403, code: 'FORBIDDEN', title: 'Not your workshop' });
   }
   return workshop;
+}
+
+/** Keeps a safe extension on raw uploads so a downloaded file opens in the right app. */
+function fileIn(folder: string, fileName: unknown): string {
+  const ext =
+    typeof fileName === 'string' ? /\.([A-Za-z0-9]{1,8})$/.exec(fileName)?.[1] : undefined;
+  return `${folder}/${crypto.randomUUID()}${ext ? `.${ext.toLowerCase()}` : ''}`;
 }
 
 /** Files must live under the workshop's own storage folder, never another workshop's or an arbitrary asset. */
@@ -56,6 +65,7 @@ export function createResourcesRouter(authService: AuthService, storage: Storage
         await assertOwner(workshopId, req.actor!);
         const ticket = await storage.createSignedUpload({
           folder: `workshops/${workshopId}/resources`,
+          publicId: fileIn(`workshops/${workshopId}/resources`, req.body?.fileName),
           resourceType: 'raw',
           maxBytes: 25 * 1024 * 1024,
         });
@@ -150,6 +160,62 @@ export function createResourcesRouter(authService: AuthService, storage: Storage
         if (resource.filePublicId) {
           await storage.delete(resource.filePublicId, 'raw').catch(() => undefined);
         }
+        res.json({ status: 'deleted' });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  async function ownedAssignment(req: AuthenticatedRequest) {
+    const assignmentId = assertValidObjectId(String(req.params.assignmentId), 'assignmentId');
+    const assignment = await AssignmentModel.findOne({ _id: assignmentId, deletedAt: null });
+    if (!assignment) {
+      throw new AppError({
+        status: 404,
+        code: 'ASSIGNMENT_NOT_FOUND',
+        title: 'Assignment not found',
+      });
+    }
+    await assertOwner(assignment.workshopId.toString(), req.actor!);
+    return assignment;
+  }
+
+  router.patch(
+    '/assignments/:assignmentId',
+    requireAuth,
+    requirePolicy('workshop:manage'),
+    validateBody(UpdateAssignmentSchema),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const assignment = await ownedAssignment(req);
+        const { title, description, dueDate, maxScore } = req.body as {
+          title?: string;
+          description?: string;
+          dueDate?: string | null;
+          maxScore?: number;
+        };
+        if (title !== undefined) assignment.title = title;
+        if (description !== undefined) assignment.description = description;
+        if (dueDate !== undefined) assignment.dueDate = dueDate ? new Date(dueDate) : null;
+        if (maxScore !== undefined) assignment.maxScore = maxScore;
+        await assignment.save();
+        res.json(assignment);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.delete(
+    '/assignments/:assignmentId',
+    requireAuth,
+    requirePolicy('workshop:manage'),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const assignment = await ownedAssignment(req);
+        assignment.deletedAt = new Date();
+        await assignment.save();
         res.json({ status: 'deleted' });
       } catch (err) {
         next(err);
@@ -306,6 +372,10 @@ export function createResourcesRouter(authService: AuthService, storage: Storage
         }
         const ticket = await storage.createSignedUpload({
           folder: `workshops/${assignment.workshopId.toString()}/assignments/${assignment._id.toString()}`,
+          publicId: fileIn(
+            `workshops/${assignment.workshopId.toString()}/assignments/${assignment._id.toString()}`,
+            req.body?.fileName,
+          ),
           resourceType: 'raw',
           maxBytes: 10 * 1024 * 1024,
         });

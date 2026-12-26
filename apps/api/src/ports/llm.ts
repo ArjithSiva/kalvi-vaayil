@@ -36,6 +36,8 @@ export class LlmError extends Error {
       | 'CONTEXT_OVERFLOW'
       | 'SERVER_ERROR'
       | 'CONTENT_ERROR'
+      | 'AUTH_ERROR'
+      | 'EMPTY_RESPONSE'
       | 'TIMEOUT',
     message: string,
     public readonly retryAfterSeconds?: number,

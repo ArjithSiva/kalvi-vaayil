@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatedContent } from '../components/AnimatedContent.js';
+import { ContinueLearning } from '../components/ContinueLearning.js';
 import { Skeleton } from '../components/Skeleton.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/authContext.js';
@@ -73,6 +74,8 @@ export function DashboardPage() {
         </AnimatedContent>
 
         <hr className="stylus-rule" />
+
+        <ContinueLearning />
 
         <AnimatedContent distance={14} delayMs={60} durationMs={300}>
           <h2>{t('workshop.sessions')}</h2>

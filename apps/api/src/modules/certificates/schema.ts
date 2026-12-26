@@ -43,12 +43,13 @@ export interface QuizDoc {
   passingScore: number;
   maxAttempts: number;
   questions: QuizQuestion[];
+  deletedAt: Date | null;
 }
 
 const quizSchema = new Schema<QuizDoc>(
   {
     orgId: { type: Schema.Types.ObjectId, ref: 'Org', required: true },
-    workshopId: { type: Schema.Types.ObjectId, ref: 'Workshop', required: true, unique: true },
+    workshopId: { type: Schema.Types.ObjectId, ref: 'Workshop', required: true, index: true },
     title: { type: String, required: true, trim: true },
     passingScore: { type: Number, default: 60, min: 0, max: 100 },
     maxAttempts: { type: Number, default: 3, min: 1 },
@@ -61,12 +62,23 @@ const quizSchema = new Schema<QuizDoc>(
         points: { type: Number, default: 1 },
       },
     ],
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true, versionKey: 'v' },
 );
 
 export const QuizModel: Model<QuizDoc> =
   mongoose.models.Quiz ?? mongoose.model<QuizDoc>('Quiz', quizSchema);
+
+/** Databases created before multiple quizzes still carry the old one-per-workshop unique index. */
+export async function dropLegacyQuizIndex(): Promise<void> {
+  const indexes = await QuizModel.collection.indexes().catch(() => []);
+  const legacy = indexes.find((i) => i.name === 'workshopId_1' && i.unique);
+  if (legacy) {
+    await QuizModel.collection.dropIndex('workshopId_1');
+    await QuizModel.createIndexes();
+  }
+}
 
 export interface QuizAttemptDoc {
   quizId: Types.ObjectId;

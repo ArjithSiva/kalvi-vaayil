@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatedContent } from '../components/AnimatedContent.js';
 import { apiFetch } from '../lib/api.js';
+import { PasswordInput } from '../components/PasswordInput.js';
 
 export function ForgotPasswordPage() {
   const { t } = useTranslation();
@@ -86,9 +87,8 @@ export function ResetPasswordPage() {
           onSubmit={onSubmit}
           style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginTop: '0.75rem' }}
         >
-          <input
+          <PasswordInput
             className="kv-input"
-            type="password"
             minLength={8}
             required
             placeholder={t('auth.password')}

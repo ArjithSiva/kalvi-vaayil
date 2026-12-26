@@ -12,10 +12,12 @@ import { createErrorHandler, notFoundHandler } from './lib/errors.js';
 import type { Logger } from './lib/logger.js';
 import { createAdminRouter } from './modules/admin/routes.js';
 import { createAiRouter } from './modules/ai/routes.js';
+import { createSystemRouter } from './modules/system/routes.js';
 import { createAttendanceRouter } from './modules/attendance/routes.js';
 import { createAuthRouter } from './modules/auth/routes.js';
 import type { AuthService } from './modules/auth/service.js';
 import { createCertificatesRouter } from './modules/certificates/routes.js';
+import { createCoursesRouter } from './modules/courses/routes.js';
 import { createCommunityRouter } from './modules/community/routes.js';
 import { createEngagementRouter } from './modules/engagement/routes.js';
 import { DisabledBhashiniAdapter } from './adapters/bhashiniAdapter.js';
@@ -131,6 +133,7 @@ export function createApp(deps: AppDependencies): Express {
     v1.use('/certificates', createCertificatesRouter(deps.authService, config, deps.keyValue));
     v1.use('/community', createCommunityRouter(deps.authService));
     v1.use('/engagement', createEngagementRouter(deps.authService));
+    v1.use('/courses', createCoursesRouter(deps.authService));
     v1.use('/gatepass', createGatePassRouter(deps.authService, config));
     v1.use('/recommendations', createRecommendationsRouter(deps.authService));
     v1.use('/ai', createAiRouter(deps.authService, deps.keyValue, deps.llmProviders ?? []));
@@ -144,6 +147,16 @@ export function createApp(deps: AppDependencies): Express {
     );
     if (deps.storage) {
       v1.use('/learning', createResourcesRouter(deps.authService, deps.storage));
+      v1.use(
+        '/system',
+        createSystemRouter(deps.authService, {
+          config,
+          checkMongo,
+          checkKeyValue,
+          storage: deps.storage,
+          llmProviders: deps.llmProviders ?? [],
+        }),
+      );
     }
   }
   app.use('/api/v1', v1);

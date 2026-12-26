@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
-import type { SignedUploadParams, SignedUploadTicket, StoragePort } from '../ports/storage.js';
+import type {
+  SignedUploadParams,
+  SignedUploadTicket,
+  StoragePort,
+  StoredFile,
+} from '../ports/storage.js';
 
 export class MemoryStorageAdapter implements StoragePort {
   public readonly deleted: string[] = [];
@@ -15,7 +20,15 @@ export class MemoryStorageAdapter implements StoragePort {
     };
   }
 
+  /** Test hook: files that `list` reports. */
+  public files: StoredFile[] = [];
+
+  async list(prefix: string): Promise<StoredFile[]> {
+    return this.files.filter((f) => f.publicId.startsWith(prefix));
+  }
+
   async delete(publicId: string): Promise<void> {
+    this.files = this.files.filter((f) => f.publicId !== publicId);
     this.deleted.push(publicId);
   }
 

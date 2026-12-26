@@ -13,8 +13,17 @@ export interface SignedUploadTicket {
   expiresAt: string;
 }
 
+export interface StoredFile {
+  publicId: string;
+  resourceType: 'image' | 'raw' | 'video';
+  bytes: number;
+  createdAt: Date;
+}
+
 export interface StoragePort {
+  /** Every stored file under a folder prefix such as `workshops/`. */
+  list(prefix: string): Promise<StoredFile[]>;
   createSignedUpload(params: SignedUploadParams): Promise<SignedUploadTicket>;
-  delete(publicId: string, resourceType?: 'image' | 'raw'): Promise<void>;
+  delete(publicId: string, resourceType?: 'image' | 'raw' | 'video'): Promise<void>;
   getPublicUrl(publicId: string, resourceType?: 'image' | 'raw' | 'auto'): string;
 }

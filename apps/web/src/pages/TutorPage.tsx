@@ -134,6 +134,11 @@ export function TutorPage() {
       apiFetch<{ items: ConversationSummary[] }>('/api/v1/ai/conversations?kind=tutor'),
   });
 
+  const quotaQuery = useQuery({
+    queryKey: ['ai-quota'],
+    queryFn: () => apiFetch<{ limit: number; used: number }>('/api/v1/ai/quota'),
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiFetch(`/api/v1/ai/conversations/${id}`, { method: 'DELETE' }),
     onSuccess: (_res, deletedId) => {
@@ -210,6 +215,7 @@ export function TutorPage() {
       ]);
     } finally {
       setSending(false);
+      void qc.invalidateQueries({ queryKey: ['ai-quota'] });
     }
   };
 
@@ -230,6 +236,14 @@ export function TutorPage() {
           <div>
             <h1>{t('tutor.title')}</h1>
             <p className="kv-muted">{t('tutor.subtitle')}</p>
+            {quotaQuery.data && (
+              <p className="kv-muted">
+                {t('tutor.quota', {
+                  left: Math.max(0, quotaQuery.data.limit - quotaQuery.data.used),
+                  limit: quotaQuery.data.limit,
+                })}
+              </p>
+            )}
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <select

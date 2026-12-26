@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isIosSafari, isStandaloneMode } from '../src/lib/pwaInstallContext.js';
+import { isIosSafari, isStandaloneMode } from '../src/lib/pwaDetect.js';
 
 describe('PWA install detection helpers', () => {
   afterEach(() => {

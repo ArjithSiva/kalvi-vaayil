@@ -7,7 +7,8 @@ export interface AppSettingsDoc {
   aiSmartModels: Record<string, string>;
   aiFastModels: Record<string, string>;
   aiAllowList: string[];
-  aiDailyPerUserLimit: number;
+  aiDailyRealLimit: number;
+  aiDailyDemoLimit: number;
 }
 
 const appSettingsSchema = new Schema<AppSettingsDoc>(
@@ -18,7 +19,8 @@ const appSettingsSchema = new Schema<AppSettingsDoc>(
     aiSmartModels: { type: Schema.Types.Mixed, default: {} },
     aiFastModels: { type: Schema.Types.Mixed, default: {} },
     aiAllowList: [{ type: String }],
-    aiDailyPerUserLimit: { type: Number, default: 40 },
+    aiDailyRealLimit: { type: Number, default: 200 },
+    aiDailyDemoLimit: { type: Number, default: 20 },
   },
   { timestamps: true, versionKey: 'v' },
 );

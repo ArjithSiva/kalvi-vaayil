@@ -38,6 +38,14 @@ export const CreateAssignmentSchema = z.object({
   maxScore: z.coerce.number().min(1).max(1000).default(100),
 });
 
+// No defaults here: an edit must only change what was sent.
+export const UpdateAssignmentSchema = z.object({
+  title: z.string().trim().min(2).max(160).optional(),
+  description: z.string().trim().max(2000).optional(),
+  dueDate: z.string().datetime().nullable().optional(),
+  maxScore: z.coerce.number().min(1).max(1000).optional(),
+});
+
 export const SubmitAssignmentSchema = z.object({
   content: z.string().trim().max(10000).default(''),
   filePublicId: z.string().optional(),
@@ -70,7 +78,8 @@ export const UpdateAppSettingsSchema = z.object({
   aiSmartModels: z.record(z.string()).optional(),
   aiFastModels: z.record(z.string()).optional(),
   aiAllowList: z.array(z.string()).optional(),
-  aiDailyPerUserLimit: z.coerce.number().int().min(1).max(1000).optional(),
+  aiDailyRealLimit: z.coerce.number().int().min(1).max(5000).optional(),
+  aiDailyDemoLimit: z.coerce.number().int().min(1).max(5000).optional(),
 });
 
 export const QuizQuestionSchema = z

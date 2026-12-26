@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { CloudinaryStorageAdapter } from './adapters/cloudinaryStorage.js';
 import { HttpMailerAdapter } from './adapters/httpMailer.js';
 import { MemoryMailerAdapter } from './adapters/memoryMailer.js';
 import { MongoJobQueueAdapter } from './adapters/mongoJobQueue.js';
@@ -6,12 +7,16 @@ import { loadConfig } from './config/env.js';
 import { connectMongo, disconnectMongo } from './db/mongo.js';
 import { createLogger, type Logger } from './lib/logger.js';
 import { relayOutboxBatch } from './platform/outbox.js';
+import { extractResourceText } from './modules/resources/extractText.js';
 import type { JobRecord } from './ports/jobQueue.js';
+import type { StoragePort } from './ports/storage.js';
 import type { MailerPort } from './ports/mailer.js';
 
 export interface WorkerDeps {
   mailer: MailerPort;
   logger: Logger;
+  /** Needed to read uploaded documents for the workshop AI chat. */
+  storage?: StoragePort;
 }
 
 export async function processJob(job: JobRecord, deps: WorkerDeps): Promise<void> {
@@ -40,10 +45,18 @@ export async function processJob(job: JobRecord, deps: WorkerDeps): Promise<void
       return;
     }
 
+    case 'resource.extract_text': {
+      const resourceId = String(job.payload.resourceId ?? '');
+      if (deps.storage && resourceId) {
+        const chars = await extractResourceText(resourceId, deps.storage);
+        logger.info({ jobId: job.id, resourceId, chars }, 'Extracted document text');
+      }
+      return;
+    }
+
     case 'registration.confirmed':
     case 'waitlist.promoted':
-    case 'announcement.posted':
-    case 'resource.extract_text': {
+    case 'announcement.posted': {
       logger.info({ jobId: job.id, type: job.type }, 'Processed background domain event');
       return;
     }
@@ -128,6 +141,15 @@ async function main() {
         })
       : new MemoryMailerAdapter();
 
+  const storage =
+    config.CLOUDINARY_CLOUD_NAME && config.CLOUDINARY_API_KEY && config.CLOUDINARY_API_SECRET
+      ? new CloudinaryStorageAdapter({
+          cloudName: config.CLOUDINARY_CLOUD_NAME,
+          apiKey: config.CLOUDINARY_API_KEY,
+          apiSecret: config.CLOUDINARY_API_SECRET,
+        })
+      : undefined;
+
   await connectMongo(config, logger);
   const queue = new MongoJobQueueAdapter();
 
@@ -143,7 +165,7 @@ async function main() {
 
   while (running) {
     try {
-      await runWorkerTick(queue, workerId, { mailer, logger });
+      await runWorkerTick(queue, workerId, { mailer, logger, storage });
     } catch (err) {
       logger.error({ err: err instanceof Error ? err.message : String(err) }, 'Worker tick error');
     }

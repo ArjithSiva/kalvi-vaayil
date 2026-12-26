@@ -92,3 +92,10 @@ export function requirePolicy(action: Action) {
     next();
   };
 }
+
+/** Signs the request in when a token is sent, and lets anonymous requests through. */
+export function createOptionalAuth(authService: AuthService) {
+  const required = createRequireAuth(authService);
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction) =>
+    req.headers.authorization ? required(req, res, next) : next();
+}

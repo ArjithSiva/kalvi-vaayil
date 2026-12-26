@@ -29,6 +29,7 @@ export class AiFailoverOrchestrator {
     providers: LlmProviderPort[],
     private readonly kv: KeyValuePort,
     private readonly onModelNotFound?: (provider: LlmProviderName) => Promise<void>,
+    private readonly onOutcome?: (target: FailoverTarget, error: string | null) => Promise<void>,
   ) {
     this.providers = new Map(providers.map((p) => [p.name, p]));
   }
@@ -88,10 +89,16 @@ export class AiFailoverOrchestrator {
           maxTokens: options?.maxTokens ?? 1024,
         });
         await this.recordSuccess(target);
+        await this.onOutcome?.(target, null)?.catch(() => undefined);
         return { ...res, failedOver: attempted > 1 };
       } catch (err) {
         lastError = err;
-        // Do NOT fail over on 400-class content/validation errors
+        await this.onOutcome?.(target, err instanceof Error ? err.message : 'failed')?.catch(
+          () => undefined,
+        );
+
+        // A rejected request would be rejected everywhere, so stop. A bad key, a retired model
+        // or an empty reply is specific to one target, so those move on to the next.
         if (err instanceof LlmError && err.code === 'CONTENT_ERROR') {
           throw err;
         }
