@@ -124,14 +124,105 @@ jobs:
       - name: Configure Bubblewrap non-interactively
         shell: bash
         run: |
+          set -euo pipefail
+
+          JDK_PATH="${JAVA_HOME:-}"
+          SDK_PATH="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+
+          if [ -z "$JDK_PATH" ] || [ ! -d "$JDK_PATH" ]; then
+            echo "::error::JAVA_HOME is missing or does not exist: '${JDK_PATH}'"
+            exit 1
+          fi
+          if [ -z "$SDK_PATH" ] || [ ! -d "$SDK_PATH" ]; then
+            echo "::error::Android SDK path is missing or does not exist: '${SDK_PATH}'"
+            exit 1
+          fi
+
+          echo "=== JDK_PATH: ${JDK_PATH} ==="
+          echo "=== SDK_PATH: ${SDK_PATH} ==="
+          echo "--- Top-level contents of ${SDK_PATH} ---"
+          ls -la "$SDK_PATH"
+          echo "--- Contents of ${SDK_PATH}/cmdline-tools ---"
+          ls -la "${SDK_PATH}/cmdline-tools" 2>/dev/null || echo "(cmdline-tools directory not found)"
+          echo "--- Contents of ${SDK_PATH}/build-tools ---"
+          ls -la "${SDK_PATH}/build-tools" 2>/dev/null || echo "(build-tools directory not found)"
+
+          # Ensure cmdline-tools/latest exists if only a versioned folder is present.
+          if [ -d "${SDK_PATH}/cmdline-tools" ] && [ ! -d "${SDK_PATH}/cmdline-tools/latest" ]; then
+            FIRST_VER="$(find "${SDK_PATH}/cmdline-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1 || true)"
+            if [ -n "$FIRST_VER" ]; then
+              ln -s "$FIRST_VER" "${SDK_PATH}/cmdline-tools/latest"
+              echo "Symlinked ${SDK_PATH}/cmdline-tools/latest -> ${FIRST_VER}"
+            fi
+          fi
+
+          # Bubblewrap (@bubblewrap/core AndroidSdkTools.validatePath) requires either
+          # <sdk>/tools or <sdk>/bin to exist; modern ubuntu-latest runners place tools
+          # under <sdk>/cmdline-tools/latest/bin.
+          if [ ! -e "${SDK_PATH}/tools" ] && [ ! -e "${SDK_PATH}/bin" ]; then
+            if [ -d "${SDK_PATH}/cmdline-tools/latest/bin" ]; then
+              ln -s "${SDK_PATH}/cmdline-tools/latest/bin" "${SDK_PATH}/bin"
+              echo "Symlinked ${SDK_PATH}/bin -> ${SDK_PATH}/cmdline-tools/latest/bin"
+            else
+              echo "::error::Neither ${SDK_PATH}/tools, ${SDK_PATH}/bin, nor ${SDK_PATH}/cmdline-tools/latest/bin exists."
+              exit 1
+            fi
+          fi
+
+          # Ensure Bubblewrap's required build-tools version & platform-tools are installed.
+          SDKMANAGER="${SDK_PATH}/cmdline-tools/latest/bin/sdkmanager"
+          REQUIRED_BT="$(node -e '
+            const path = require("path");
+            const { execSync } = require("child_process");
+            try {
+              const globalRoot = execSync("npm root -g").toString().trim();
+              const coreTools = require.resolve("@bubblewrap/core/dist/lib/androidSdk/AndroidSdkTools", {
+                paths: [globalRoot, path.join(globalRoot, "@bubblewrap", "cli")],
+              });
+              console.log(require(coreTools).BUILD_TOOLS_VERSION || "36.1.0");
+            } catch {
+              console.log("36.1.0");
+            }
+          ')"
+          echo "Bubblewrap required BUILD_TOOLS_VERSION: ${REQUIRED_BT}"
+
+          if [ -x "$SDKMANAGER" ]; then
+            if [ ! -d "${SDK_PATH}/build-tools/${REQUIRED_BT}" ] || [ ! -d "${SDK_PATH}/platform-tools" ]; then
+              echo "Installing missing Android SDK components..."
+              yes | "$SDKMANAGER" --sdk_root="$SDK_PATH" --licenses >/dev/null || true
+              "$SDKMANAGER" --sdk_root="$SDK_PATH" "build-tools;${REQUIRED_BT}" "platform-tools"
+            fi
+          fi
+
           mkdir -p "$HOME/.bubblewrap"
-          SDK_PATH="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          cat <<EOF > "$HOME/.bubblewrap/config.json"
-          {
-            "jdkPath": "${JAVA_HOME}",
-            "androidSdkPath": "${SDK_PATH}"
-          }
-          EOF
+          JDK_PATH="$JDK_PATH" SDK_PATH="$SDK_PATH" node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const cfg = {
+              jdkPath: process.env.JDK_PATH,
+              androidSdkPath: process.env.SDK_PATH,
+            };
+            const out = path.join(process.env.HOME, ".bubblewrap", "config.json");
+            fs.writeFileSync(out, JSON.stringify(cfg, null, 2) + "\n");
+          '
+
+          echo "=== ~/.bubblewrap/config.json ==="
+          cat "$HOME/.bubblewrap/config.json"
+
+          # Verify paths in config.json exist before Bubblewrap runs.
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const cfg = JSON.parse(fs.readFileSync(path.join(process.env.HOME, ".bubblewrap", "config.json"), "utf8"));
+            if (!fs.existsSync(cfg.jdkPath)) throw new Error("jdkPath does not exist: " + cfg.jdkPath);
+            if (!fs.existsSync(cfg.androidSdkPath)) throw new Error("androidSdkPath does not exist: " + cfg.androidSdkPath);
+            const hasTools = fs.existsSync(path.join(cfg.androidSdkPath, "tools"));
+            const hasBin = fs.existsSync(path.join(cfg.androidSdkPath, "bin"));
+            if (!hasTools && !hasBin) {
+              throw new Error("androidSdkPath is missing both tools/ and bin/: " + cfg.androidSdkPath);
+            }
+            console.log("Verified config.json paths OK (tools=" + hasTools + ", bin=" + hasBin + ").");
+          '
 
       - name: Sync version from tag into twa-manifest.json (workspace only)
         shell: bash
