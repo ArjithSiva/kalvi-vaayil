@@ -26,3 +26,12 @@ Thumbs.db
 # Playwright / test artifacts
 playwright-report/
 test-results/
+
+# Android TWA signing & build artifacts
+*.jks
+*.keystore
+*.b64
+key.properties
+apps/android-twa/app/build/
+apps/android-twa/.gradle/
+apps/android-twa/build/

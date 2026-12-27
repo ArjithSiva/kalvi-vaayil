@@ -1,0 +1,56 @@
+{
+  "packageId": "in.kalvivaayil.app",
+  "host": "kalvi-vaayil.vercel.app",
+  "name": "Kalvi Vaayil — கல்வி வாயில்",
+  "launcherName": "Kalvi Vaayil",
+  "display": "standalone",
+  "themeColor": "#2F5D3A",
+  "themeColorDark": "#2F5D3A",
+  "navigationColor": "#2F5D3A",
+  "navigationColorDark": "#2F5D3A",
+  "navigationDividerColor": "#2F5D3A",
+  "navigationDividerColorDark": "#2F5D3A",
+  "backgroundColor": "#F6F3EA",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://kalvi-vaayil.vercel.app/icon-512-v2.png",
+  "maskableIconUrl": "https://kalvi-vaayil.vercel.app/icon-512-v2.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "kalvi-release"
+  },
+  "appVersionName": "2.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Discover Workshops",
+      "shortName": "Discover",
+      "url": "/discover",
+      "chosenIconUrl": "https://kalvi-vaayil.vercel.app/icon-192-v2.png"
+    },
+    {
+      "name": "My Certificates",
+      "shortName": "Certificates",
+      "url": "/certificates",
+      "chosenIconUrl": "https://kalvi-vaayil.vercel.app/icon-192-v2.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://kalvi-vaayil.vercel.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://kalvi-vaayil.vercel.app/",
+  "minSdkVersion": 21,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "2.0.0"
+}

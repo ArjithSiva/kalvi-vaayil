@@ -1,0 +1,212 @@
+name: Android APK Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag / version (e.g. v2.0.0)'
+        required: true
+        type: string
+        default: 'v2.0.0'
+      dry_run:
+        description: 'Build unsigned APK as a workflow artifact (do not publish a GitHub Release)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    env:
+      TWA_DIR: apps/android-twa
+      KEYSTORE_TMP: /tmp/kalvi-vaayil-release.keystore
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag and mode
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+            DRY_RUN="${{ github.event.inputs.dry_run }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            DRY_RUN="false"
+          fi
+
+          if [ -z "$TAG" ]; then
+            echo "::error::Release tag could not be determined."
+            exit 1
+          fi
+
+          VERSION="${TAG#v}"
+          APK_NAME="kalvi-vaayil-android-${TAG}.apk"
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "dry_run=${DRY_RUN}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify no signing files are tracked or staged
+        shell: bash
+        run: |
+          if git ls-files | grep -E '\.(jks|keystore|b64)$|(^|/)key\.properties$'; then
+            echo "::error::Signing key or secret file is tracked in Git! Remove it immediately."
+            exit 1
+          fi
+          if git status --porcelain | grep -E '\.(jks|keystore|b64)$|(^|/)key\.properties$'; then
+            echo "::error::Signing key or secret file is present/staged in the working tree!"
+            exit 1
+          fi
+          echo "OK: zero .jks, .keystore, .b64, or key.properties files tracked or staged."
+
+      - name: Fail fast if TWA manifest still has placeholder hostname
+        shell: bash
+        run: |
+          if grep -qE '<YOUR_VERCEL_HOSTNAME>|YOUR_VERCEL_HOSTNAME' "${TWA_DIR}/twa-manifest.json"; then
+            echo "::error::apps/android-twa/twa-manifest.json still contains a placeholder hostname. Replace it with your production Vercel hostname before running this workflow."
+            exit 1
+          fi
+
+      - name: Fail fast if assetlinks.json still has placeholder fingerprint (release mode)
+        if: steps.meta.outputs.dry_run != 'true'
+        shell: bash
+        run: |
+          ASSETLINKS="apps/web/public/.well-known/assetlinks.json"
+          if grep -qE 'REPLACE_WITH_RELEASE_KEYSTORE_SHA256_FINGERPRINT|YOUR_SHA256_FINGERPRINT' "$ASSETLINKS"; then
+            echo "::error::${ASSETLINKS} still contains a placeholder SHA-256 fingerprint. Replace it with your release keystore SHA-256 fingerprint before cutting a release."
+            exit 1
+          fi
+
+      - name: Validate signing secrets (release mode)
+        if: steps.meta.outputs.dry_run != 'true'
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          MISSING=()
+          [ -z "$ANDROID_KEYSTORE_BASE64" ] && MISSING+=("ANDROID_KEYSTORE_BASE64")
+          [ -z "$ANDROID_KEYSTORE_PASSWORD" ] && MISSING+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -z "$ANDROID_KEY_ALIAS" ] && MISSING+=("ANDROID_KEY_ALIAS")
+          [ -z "$ANDROID_KEY_PASSWORD" ] && MISSING+=("ANDROID_KEY_PASSWORD")
+
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            echo "::error::Missing required GitHub Secrets for signed APK release: ${MISSING[*]}. Configure them in Settings -> Secrets and variables -> Actions, or run workflow_dispatch with dry_run=true."
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Bubblewrap CLI
+        run: npm install -g @bubblewrap/cli
+
+      - name: Configure Bubblewrap non-interactively
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.bubblewrap"
+          SDK_PATH="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          cat <<EOF > "$HOME/.bubblewrap/config.json"
+          {
+            "jdkPath": "${JAVA_HOME}",
+            "androidSdkPath": "${SDK_PATH}"
+          }
+          EOF
+
+      - name: Sync version from tag into twa-manifest.json (workspace only)
+        shell: bash
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = process.env.TWA_DIR + "/twa-manifest.json";
+            const manifest = JSON.parse(fs.readFileSync(p, "utf8"));
+            manifest.appVersion = process.env.APP_VERSION;
+            manifest.appVersionName = process.env.APP_VERSION;
+            manifest.appVersionCode = Math.max(1, Number(process.env.RUN_NUMBER) || 1);
+            fs.writeFileSync(p, JSON.stringify(manifest, null, 2) + "\n");
+          '
+
+      - name: Decode release keystore to temp path
+        if: steps.meta.outputs.dry_run != 'true'
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_TMP"
+          chmod 600 "$KEYSTORE_TMP"
+
+      - name: Update Gradle project from twa-manifest.json
+        working-directory: apps/android-twa
+        shell: bash
+        run: bubblewrap update --skipVersionUpgrade
+
+      - name: Build signed release APK
+        if: steps.meta.outputs.dry_run != 'true'
+        working-directory: apps/android-twa
+        shell: bash
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+        run: |
+          bubblewrap build \
+            --skipPwaValidation \
+            --signingKeyPath "$KEYSTORE_TMP" \
+            --signingKeyAlias "$ANDROID_KEY_ALIAS"
+          cp app-release-signed.apk "$APK_NAME"
+
+      - name: Build unsigned APK (dry-run)
+        if: steps.meta.outputs.dry_run == 'true'
+        working-directory: apps/android-twa
+        shell: bash
+        env:
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+        run: |
+          bubblewrap build --skipPwaValidation --skipSigning
+          cp app-release-unsigned.apk "unsigned-${APK_NAME}"
+
+      - name: Clean up temporary keystore
+        if: always()
+        shell: bash
+        run: rm -f "$KEYSTORE_TMP"
+
+      - name: Upload unsigned APK artifact (dry-run)
+        if: steps.meta.outputs.dry_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-${{ steps.meta.outputs.apk_name }}
+          path: apps/android-twa/unsigned-${{ steps.meta.outputs.apk_name }}
+          if-no-files-found: error
+
+      - name: Publish signed APK to GitHub Release
+        if: steps.meta.outputs.dry_run != 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Kalvi Vaayil Android ${{ steps.meta.outputs.tag }}
+          files: apps/android-twa/${{ steps.meta.outputs.apk_name }}
+          generate_release_notes: true

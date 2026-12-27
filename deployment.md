@@ -98,4 +98,47 @@ Create a [Resend](https://resend.com) or [Brevo](https://brevo.com) account, ver
 
 ## 6. Rollback
 - **Render:** Deploys → previous healthy build → **Rollback to this deploy**.
+
+## 7. Android APK Release (Bubblewrap TWA)
+
+The repo includes a repeatable Bubblewrap Trusted Web Activity setup (`apps/android-twa/twa-manifest.json`, package ID `in.kalvivaayil.app`) and an automated GitHub Releases workflow (`.github/workflows/android-apk-release.yml`). Never commit any `.jks`, `.keystore`, `.b64`, or signing passwords to Git.
+
+### A. One-time: replace the Vercel hostname placeholder
+Replace `<YOUR_VERCEL_HOSTNAME>` in `apps/android-twa/twa-manifest.json` with your production Vercel hostname (for example `kalvi-vaayil.vercel.app`, no `https://`).
+
+### B. One-time: generate the release keystore (PowerShell)
+```powershell
+keytool -genkeypair -v `
+  -keystore android.keystore `
+  -alias kalvi-release `
+  -keyalg RSA `
+  -keysize 2048 `
+  -validity 10000
+```
+
+Extract the SHA-256 fingerprint for Digital Asset Links:
+```powershell
+keytool -list -v -keystore android.keystore -alias kalvi-release | Select-String "SHA256:"
+```
+
+Paste the colon-separated SHA-256 fingerprint into `apps/web/public/.well-known/assetlinks.json` (replacing `REPLACE_WITH_RELEASE_KEYSTORE_SHA256_FINGERPRINT`) and redeploy the web app. Verify `https://<YOUR_VERCEL_HOSTNAME>/.well-known/assetlinks.json` returns HTTP `200` with `Content-Type: application/json` and no redirect.
+
+Encode the keystore to Base64 (store safely, do **not** commit):
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path "android.keystore"))) | Set-Clipboard
+```
+
+### C. Add the 4 GitHub Secrets
+In GitHub → **Settings → Secrets and variables → Actions**, add:
+- `ANDROID_KEYSTORE_BASE64` — the clipboard value from step B
+- `ANDROID_KEYSTORE_PASSWORD` — keystore password
+- `ANDROID_KEY_ALIAS` — `kalvi-release`
+- `ANDROID_KEY_PASSWORD` — key password
+
+### D. Cut a release (`v2.0.0`)
+```powershell
+git tag v2.0.0
+git push origin v2.0.0
+```
+GitHub Actions builds, signs, and attaches `kalvi-vaayil-android-v2.0.0.apk` to the GitHub Release automatically. To test without signing secrets or publishing a release, trigger **Actions → Android APK Release → Run workflow** with `dry_run` checked.
 - **Vercel:** Deployments → previous production deployment → **Promote to Production**.

@@ -1,0 +1,9 @@
+# Generated Android TWA project files (keep twa-manifest.json formatted)
+apps/android-twa/app/
+apps/android-twa/gradle*
+apps/android-twa/*.txt
+apps/android-twa/build/
+apps/android-twa/.gradle/
+apps/android-twa/settings.gradle
+apps/android-twa/build.gradle
+apps/android-twa/local.properties

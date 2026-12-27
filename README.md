@@ -8,6 +8,7 @@ Bilingual (English / Tamil) workshop & learning platform — clean v2 rebuild en
 apps/
   api/                 Node 22 + Express 5 modular monolith + worker (Dockerized)
   web/                 React 19 + Vite + TypeScript strict (PWA, Direction A: Olai)
+  android-twa/         Bubblewrap TWA config (package ID: in.kalvivaayil.app)
 packages/
   contracts/           Shared Zod schemas -> TypeScript types -> OpenAPI 3.1
   i18n/                English & Tamil locales (1017 leaf keys) + CI parity checker
@@ -113,3 +114,7 @@ Default seed password: `DemoPass!2026` (override with `SEED_PASSWORD`).
 | `kavitha@kalvivaayil.local` | `participant` | Private portfolio (`portfolioPublic: false`), confirmed on hybrid workshop (ungraded assignment, no feedback yet), registrations, community question |
 | `surya@kalvivaayil.local` | `participant` | Pending organizer request visible in `/admin`, waitlisted on `TypeScript Deep Dive (Full Cohort)` |
 | `firstlogin@kalvivaayil.local` | `participant` | `mustChangePassword: true` — redirects and locks nav to `/change-password` on login |
+
+## Android APK Releases (Bubblewrap TWA)
+
+Signed Android APKs for `in.kalvivaayil.app` are built automatically by `.github/workflows/android-apk-release.yml` on `v*` git tags (or manually via `workflow_dispatch`, with an optional unsigned `dry_run` mode). See [deployment.md](deployment.md#7-android-apk-release-bubblewrap-twa) for PowerShell `keytool` + Base64 commands, `assetlinks.json` setup, the 4 required GitHub Secrets, and cutting a `v2.0.0` release.
