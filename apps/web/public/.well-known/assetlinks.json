@@ -4,7 +4,9 @@
     "target": {
       "namespace": "android_app",
       "package_name": "in.kalvivaayil.app",
-      "sha256_cert_fingerprints": ["REPLACE_WITH_RELEASE_KEYSTORE_SHA256_FINGERPRINT"]
+      "sha256_cert_fingerprints": [
+        "AF:B4:A5:FC:9A:5A:56:AE:22:E1:3E:09:8E:72:5D:E6:9D:14:D6:37:DD:38:F8:D1:55:42:79:36:ED:36:4B:29"
+      ]
     }
   }
 ]
